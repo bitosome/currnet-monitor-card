@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Space Hub look: flat, opaque tiles with 16px corners and 8px gaps, without borders or a tinted gradient. The level stays in the reading and the meter; an alert is the red glow, the brighter tile and the red reading.
+- Coloured readings and warnings are mixed towards the text colour, so they stay readable on the brighter alert tile.
+- Needs `@bitosome/ha-card-ui` 1.14.0.
+
 ## 0.8.0 — 2026-11-03
 
 - Adopt `@bitosome/ha-card-ui` 1.4.0. Meter bands, alert glow and editor limit markers use the shared `--family-*` status colours, so they follow the Home Assistant theme; the yellow band uses the shared caution colour.

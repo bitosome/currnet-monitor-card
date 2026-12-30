@@ -23,7 +23,7 @@ export const currentMonitorStyles = css`
 
     .content {
       display: grid;
-      gap: var(--large-gap);
+      gap: var(--tile-gap);
       padding: var(--tile-padding-large);
       /* One card-wide scope: glows remain below every reading and heading. */
       isolation: isolate;
@@ -37,7 +37,7 @@ export const currentMonitorStyles = css`
     }
 
     .tiles {
-      --cmc-gap: var(--large-gap);
+      --cmc-gap: var(--tile-gap);
       display: grid;
       /* Honour the configured column count while each tile stays a 44px touch
        * target; narrower cards wrap to as many columns as fit. */
@@ -50,7 +50,7 @@ export const currentMonitorStyles = css`
     }
 
     .tiles.compact {
-      --cmc-gap: var(--medium-gap);
+      --cmc-gap: 6px;
     }
 
     .tiles.dense {
@@ -74,24 +74,16 @@ export const currentMonitorStyles = css`
       margin: 0;
       padding: var(--tile-padding);
       overflow: hidden;
-      border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.24));
-      border-color: color-mix(in srgb, var(--cmc-level-color) 24%, transparent);
+      border: 0;
       border-radius: var(--tile-border-radius);
       appearance: none;
-      background: var(--ha-card-background, var(--card-background-color));
-      background:
-        linear-gradient(
-          145deg,
-          color-mix(in srgb, var(--cmc-level-color) 9%, transparent),
-          transparent 78%
-        ),
-        var(--ha-card-background, var(--card-background-color));
+      background: var(--tile-face);
       box-shadow: var(--tile-shadow-default);
       color: var(--cmc-level-color);
       font: inherit;
       cursor: pointer;
       container-type: inline-size;
-      transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+      transition: transform 0.12s ease, background-color 0.16s ease;
       -webkit-tap-highlight-color: transparent;
     }
 
@@ -210,7 +202,7 @@ export const currentMonitorStyles = css`
       overflow: hidden;
       color: var(--secondary-text-color);
       font-size: clamp(10px, 9cqw, 14px);
-      font-weight: 700;
+      font-weight: 600;
       line-height: 1.1;
       text-align: center;
       text-overflow: ellipsis;
@@ -258,19 +250,14 @@ export const currentMonitorStyles = css`
       overflow-wrap: anywhere;
     }
 
-    .tile.is-aggregator {
-      border-color: color-mix(in srgb, var(--cmc-level-color) 55%, transparent);
-    }
-
     .agg-indicator {
       position: absolute;
       right: var(--small-gap);
       bottom: var(--small-gap);
       z-index: 3;
-      color: var(--cmc-level-color);
+      color: var(--secondary-text-color);
       font-size: clamp(9px, 10cqw, 13px);
       line-height: 1;
-      opacity: 0.85;
       pointer-events: none;
     }
 
@@ -296,12 +283,12 @@ export const currentMonitorStyles = css`
       display: inline-block;
       max-width: 100%;
       overflow: hidden;
-      color: color-mix(in srgb, var(--cmc-level-color) 55%, var(--primary-text-color));
+      color: color-mix(in srgb, var(--cmc-level-color) 45%, var(--primary-text-color));
       font-size: clamp(16px, 22cqw, 35px);
       font-weight: 600;
       font-variant-numeric: tabular-nums;
       line-height: 1;
-      letter-spacing: -0.035em;
+      letter-spacing: -0.02em;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
@@ -355,12 +342,15 @@ export const currentMonitorStyles = css`
     }
 
     .tile.alert {
-      box-shadow: var(--tile-shadow-active);
-      border-color: var(--family-error);
+      /* The red glow under the tile and the red reading carry the alert. */
+      background: var(--tile-face-active);
     }
 
+    .tile.alert .meta-name,
+    .tile.alert .unit { color: var(--family-muted-active); }
+
     .tile.alert .reading {
-      color: color-mix(in srgb, var(--family-error) 55%, var(--primary-text-color));
+      color: color-mix(in srgb, var(--family-error) 40%, var(--primary-text-color));
     }
 
     /* The word replaces the number, so it is sized to fit the tile instead. */
@@ -370,8 +360,6 @@ export const currentMonitorStyles = css`
       font-weight: 500;
       letter-spacing: 0;
     }
-
-    .segment-alert { color: var(--family-error); }
 
     @container (max-width: 64px) {
       .meter {

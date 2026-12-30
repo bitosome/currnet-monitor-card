@@ -97,7 +97,7 @@ The same configuration is available in [`example.yaml`](./example.yaml).
 | `limits.green` | number (A) | `4` | Upper limit for one active green segment. |
 | `limits.yellow` | number (A) | `8` | Upper limit for green and yellow segments. |
 | `limits.orange` | number (A) | `12` | Upper limit for green, yellow, and orange segments. |
-| `limits.alert` | number (A) | `16` | Values above this limit show a steady alert border, reading and underglow. |
+| `limits.alert` | number (A) | `16` | Values above this limit show a steady brighter tile, a red reading and a red underglow. |
 | `tiles` | array | three empty named tiles in the card picker | Ordered list of tile configurations. Maximum 48. |
 | `tiles[].entity` | string | empty | Sensor entity whose numeric state is displayed. |
 | `tiles[].name` | string | empty | Optional display name. If left empty, no name is shown (the entity name is still used for accessibility). |
