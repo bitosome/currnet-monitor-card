@@ -79,24 +79,23 @@ check('alert state is included in the accessible name', cardRoot?.querySelector(
 check('unknown states use unavailable presentation', cardRoot?.querySelector('[data-index="9"]')?.classList.contains('unavailable'));
 check('unavailable states use unavailable presentation', cardRoot?.querySelector('[data-index="10"]')?.classList.contains('unavailable'));
 check('unavailable readings say Unavailable without a unit',
-  cardRoot?.querySelector('[data-index="10"] .family-device-state')?.textContent.trim() === 'Unavailable'
-    && cardRoot?.querySelector('[data-index="10"] .family-device-disc.unavailable ha-icon')?.icon === 'mdi:alert-circle-outline'
-    && !cardRoot?.querySelector('[data-index="10"] .family-device-value')
+  cardRoot?.querySelector('[data-index="10"] .reading')?.textContent === 'Unavailable'
+    && cardRoot?.querySelector('[data-index="10"] .reading')?.classList.contains('family-unavailable')
+    && !cardRoot?.querySelector('[data-index="10"] .unit')
     && cardRoot?.querySelector('[data-index="10"]')?.getAttribute('aria-label')?.endsWith(': Unavailable'));
-check('the card title stands in the shared header, whose disc lights up for an alert',
-  cardRoot?.querySelector('.family-header h2')?.classList.contains('family-title')
-    && cardRoot?.querySelector('.family-header .family-brand.on ha-icon')?.icon === 'mdi:current-ac'
+check('the card title uses the shared family title',
+  cardRoot?.querySelector('h2')?.classList.contains('family-title')
     && Card.elementStyles.some((style) => /(^|[\s,}])\.family-title\s*\{[^}]*font-size/.test(style.cssText || '')));
-check('tile columns keep the width that a reading needs', Card.elementStyles.some((style) => style.cssText?.includes('max(92px')));
-check('entity unit is displayed', cardRoot?.querySelector('[data-index="2"] .family-device-value small')?.textContent === 'mA');
+check('tile columns keep a 44px touch target minimum', Card.elementStyles.some((style) => style.cssText?.includes('max(44px')));
+check('entity unit is displayed', cardRoot?.querySelector('[data-index="2"] .unit')?.textContent === 'mA');
 check('exact 4 A stays at level one', cardRoot?.querySelector('[data-index="11"]')?.getAttribute('data-meter-level') === '1');
 check('exact 8 A stays at level two', cardRoot?.querySelector('[data-index="12"]')?.getAttribute('data-meter-level') === '2');
 check('exact 12 A stays at level three', cardRoot?.querySelector('[data-index="13"]')?.getAttribute('data-meter-level') === '3');
-check('dense card size accounts for rows', card.getCardSize() === 6);
+check('dense card size accounts for rows', card.getCardSize() === 4);
 
 const singleColumnCard = document.createElement('current-monitor-card');
 singleColumnCard.setConfig({ columns: 1, tiles: tiles.slice(0, 2) });
-check('single-column card size accounts for low tiles', singleColumnCard.getCardSize() === 4);
+check('single-column card size accounts for square tiles', singleColumnCard.getCardSize() === 16);
 
 const moreInfoEntities = [];
 card.addEventListener('hass-more-info', (event) => {
@@ -123,16 +122,16 @@ convertedUnitCard.setConfig({
 convertedUnitCard.hass = { states };
 document.body.appendChild(convertedUnitCard);
 await wait();
-const convertedReading = () => convertedUnitCard.shadowRoot?.querySelector('.family-device-value')?.textContent.trim();
 convertedUnitCard.hass = { states, locale: { language: 'en', number_format: 'decimal_comma' } };
 await wait();
 check('readings follow the Home Assistant number format',
-  convertedReading() === '6,0A');
+  convertedUnitCard.shadowRoot?.querySelector('.reading')?.textContent === '6,0');
 convertedUnitCard.hass = { states };
 await wait();
 check(
   'recognized unit overrides convert the displayed value',
-  convertedReading() === '6.0A'
+  convertedUnitCard.shadowRoot?.querySelector('.reading')?.textContent === '6.0'
+    && convertedUnitCard.shadowRoot?.querySelector('.unit')?.textContent === 'A'
     && convertedUnitCard.shadowRoot?.querySelector('.tile')?.getAttribute('data-meter-level') === '2',
 );
 
@@ -267,11 +266,8 @@ await wait();
 check('a phase note replaces the top layer instead of stacking competing dialogs',
   modalRoot.querySelectorAll('dialog').length === 1 && modalRoot.querySelector('dialog')?.open &&
   modalRoot.querySelector('.note-body')?.textContent.includes('Kitchen circuit documentation'));
-check('a note stands on a tile face, under the name of its circuit',
-  modalRoot.querySelector('dialog')?.getAttribute('aria-label') === 'Kitchen'
-    && modalRoot.querySelector('.family-dialog-body .family-surface.family-group > .note-body'));
-check('the phase is the disc beside the note, in its IEC conductor colour',
-  modalRoot.querySelector('.note > .family-device-disc.phase-l1[aria-label="Phase L1"] + .note-body'));
+check('the note phase chip keeps its IEC conductor colour hook',
+  modalRoot.querySelector('.note-badges .family-chip')?.classList.contains('phase-l1'));
 modalRoot.querySelector('[aria-label="Back"]').click();
 await wait();
 check('Back from a note returns to the phase list',
@@ -318,9 +314,8 @@ document.body.append(touchCard); await wait();
 const touchRoot = touchCard.shadowRoot;
 const unrelated = document.createElement('button'); document.body.append(unrelated); unrelated.focus();
 const touchPhase = touchRoot.querySelector('.is-aggregator');
-check('phase drilldown says how many circuits it opens and has dialog disclosure semantics',
-  touchPhase.querySelector('.family-device-state')?.textContent === '1 circuit' &&
-  touchPhase.title === 'Show all L1 circuits' &&
+check('phase drilldown uses the common details icon and dialog disclosure semantics',
+  touchPhase.querySelector('.agg-indicator ha-icon')?.icon === 'mdi:information-outline' &&
   touchPhase.getAttribute('aria-haspopup') === 'dialog');
 touchPhase.click(); await wait();
 touchRoot.querySelector('dialog .family-dialog-header [title="Close"]').click(); await wait();
@@ -333,77 +328,6 @@ check('a direct note has dialog semantics without pretending to be a configurati
 touchRoot.querySelector('dialog .family-dialog-header [title="Close"]').click(); await wait();
 check('a non-focusing touch note launch restores its actual opener', touchRoot.activeElement === touchNote);
 touchCard.remove(); unrelated.remove();
-
-// One tile shape: the phase is the disc on the left; name, value, meter and note stand beside it.
-const shapeCard = document.createElement('current-monitor-card');
-const shape = {
-  name: '', columns: 3, decimal_places: 2, unit: '',
-  tiles: [
-    { entity: 'sensor.first', phase: 'L1', aggregator: true },
-    { entity: 'sensor.second', phase: 'L2', aggregator: true },
-    { entity: 'sensor.third', name: 'Hall', note: 'Hall lights', current_transformer: 'CT3' },
-    { entity: 'sensor.first', name: '25', phase: 'L1', current_transformer: '10', note: 'Carport charger', active: false },
-    { entity: 'sensor.second', name: 'Attic', phase: 'Neutral', active: false },
-  ],
-};
-shapeCard.setConfig(shape);
-shapeCard.hass = { states: editor.hass.states };
-document.body.append(shapeCard); await wait();
-const shapeRoot = shapeCard.shadowRoot;
-const words = (node) => node?.textContent.replace(/[\s\u00a0]+/g, ' ').trim();
-const [firstPhase, , hall] = shapeRoot.querySelectorAll('.tile');
-check('a card without a name has no header', !shapeRoot.querySelector('.family-header'));
-check('three columns stand in the shared tile grid', shapeRoot.querySelector('.tiles').classList.contains('family-tile-grid'));
-check('the phase is the disc at the start of its tile, in its conductor colour',
-  words(firstPhase.querySelector('.family-device-layout').firstElementChild) === 'L1'
-    && firstPhase.querySelector('.family-device-disc').classList.contains('phase-l1'));
-check('a phase without a name shows its value, meter and number of circuits',
-  words(firstPhase.querySelector('.family-device-text')) === '1.00A 1 circuit'
-    && firstPhase.querySelectorAll('.family-device-text .segment').length === 4);
-check('a tile without a phase has an icon in its disc and nothing at its end',
-  hall.querySelector('.family-device-disc ha-icon')?.icon === 'mdi:current-ac' && hall.querySelectorAll('ha-icon').length === 1);
-check('the note is a second line on the face of its tile',
-  words(hall.querySelector('.family-device-text').lastElementChild) === 'Hall lights'
-    && words(hall.parentElement.querySelector(':scope > .note-trigger')) === 'Hall lights'
-    && hall.parentElement.classList.contains('family-device-face'));
-check('a named transformer keeps its name', words(hall.querySelector('.family-device-name')) === 'Hall · CT3');
-firstPhase.click(); await wait();
-check('a circuit shows its name, transformer, value and note',
-  words(shapeRoot.querySelector('dialog .tile')) === 'L1 25 · CT 10 1.00A Carport charger');
-shapeRoot.querySelector('dialog .note-trigger').click(); await wait();
-check('a note is titled like its tile and repeats only the phase',
-  words(shapeRoot.querySelector('dialog h2')) === '25 · CT 10'
-    && words(shapeRoot.querySelector('dialog .note')) === 'L1 Carport charger');
-shapeRoot.querySelector('dialog .family-dialog-header [title="Close"]').click(); await wait();
-shapeCard.hass = { states: { ...editor.hass.states, 'sensor.first': { state: 'unavailable', attributes: {} } } };
-await wait();
-check('a phase without a reading keeps its name beside the shared alert disc',
-  words(firstPhase.querySelector('.family-device-name')) === 'L1'
-    && firstPhase.querySelector('.family-device-layout').firstElementChild.classList.contains('unavailable')
-    && !firstPhase.querySelector('.phase, .meter'));
-shapeCard.hass = { states: editor.hass.states };
-shapeCard.setConfig({ ...shape, columns: 4, tiles: [
-  ...shape.tiles.slice(0, 3), { entity: 'sensor.second', name: 'Attic', phase: 'Neutral' },
-] });
-await wait();
-check('another column count has a grid with that many columns',
-  shapeRoot.querySelector('.tiles.columns')?.getAttribute('style')?.includes('--cmc-columns:4')
-    && !shapeRoot.querySelector('.family-tile-grid'));
-check('a phase too long for the disc stands before the name',
-  words([...shapeRoot.querySelectorAll('.tile')].at(-1).querySelector('.family-device-name')) === 'Neutral · Attic');
-shapeCard.setConfig({ ...shape, tiles: [
-  { entity: 'sensor.second', name: 'Attic', phase: 'Neutral', note: 'Attic lights' },
-  { entity: 'sensor.third', name: 'Hall', note: 'Hall lights' },
-] });
-await wait();
-for (const [index, title, note] of [[0, 'Neutral · Attic', 'Attic lights'], [1, 'Hall', 'Hall lights']]) {
-  shapeRoot.querySelectorAll('.note-trigger')[index].click(); await wait();
-  check(`the note of a tile without a phase in its disc has the icon of that tile: ${title}`,
-    words(shapeRoot.querySelector('dialog h2')) === title && words(shapeRoot.querySelector('dialog .note')) === note
-      && shapeRoot.querySelector('dialog .note > .family-device-disc ha-icon')?.icon === 'mdi:current-ac');
-  shapeRoot.querySelector('dialog .family-dialog-header [title="Close"]').click(); await wait();
-}
-shapeCard.remove();
 
 const failed = checks.filter(([, passed]) => !passed);
 console.log(failed.length ? `\n${failed.length} SMOKE TEST(S) FAILED` : '\nSMOKE TEST OK');

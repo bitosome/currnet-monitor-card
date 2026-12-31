@@ -13,7 +13,6 @@ The card mirrors a physical four-segment current meter while using the shared `b
 - Native Home Assistant sensor picker for every tile.
 - Optional tile names and unit overrides.
 - Four cumulative current segments: green, yellow, orange, and red.
-- The family's tile shape: the phase in its conductor colour on the left; name, value, level bar and note beside it.
 - Configurable limits and decimal precision.
 - Persistent alert color and underglow above the configured alert limit.
 - Tap or hold any configured tile to open Home Assistant's more-info dialog.
@@ -91,8 +90,8 @@ The same configuration is available in [`example.yaml`](./example.yaml).
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `name` | string | empty | Optional card title. Its disc turns red while a shown reading is above the alert limit. |
-| `columns` | integer | `3` | Maximum number of tiles per row, from 1 to 48. If fewer tiles exist, only the required columns are rendered. With 3, one or two tiles left over share the last row in halves. A narrow card wraps to as many columns as fit. |
+| `name` | string | empty | Optional card title. |
+| `columns` | integer | `3` | Maximum number of tiles per row, from 1 to 48. If fewer tiles exist, only the required columns are rendered. |
 | `decimal_places` | integer | `1` | Reading precision, from 0 to 4 decimal places. |
 | `unit` | string | empty | Source/display unit when an entity has no unit. The final fallback is `A`. |
 | `limits.green` | number (A) | `4` | Upper limit for one active green segment. |
@@ -102,10 +101,10 @@ The same configuration is available in [`example.yaml`](./example.yaml).
 | `tiles` | array | three empty named tiles in the card picker | Ordered list of tile configurations. Maximum 48. |
 | `tiles[].entity` | string | empty | Sensor entity whose numeric state is displayed. |
 | `tiles[].name` | string | empty | Optional display name. If left empty, no name is shown (the entity name is still used for accessibility). |
-| `tiles[].phase` | `L1` \| `L2` \| `L3` | empty | Optional phase, shown in the disc on the left of the tile. Chosen from a dropdown in the editor and colour-coded: L1 brown, L2 black, L3 grey. A text of more than three characters stands before the name instead, and so does the phase of a tile that is unavailable. |
-| `tiles[].current_transformer` | string | empty | Optional current transformer, shown after the name (e.g. `CT1`). A bare number such as `10` is shown as `CT 10`. |
-| `tiles[].note` | string | empty | Optional note, the tile's last line, e.g. devices connected to this circuit breaker. Supports multiple lines (new lines); the tile shows at most two. Click/tap the note to open it in full, under the name and transformer of its tile and beside its phase. |
-| `tiles[].aggregator` | boolean | `false` | When enabled (checkbox in the editor), tapping the tile opens a modal listing every tile that shares the same `phase` (reusing the same tile rendering), and the tile says how many there are. Handy as a per-phase summary tile. |
+| `tiles[].phase` | `L1` \| `L2` \| `L3` | empty | Optional phase badge (top-left corner). Chosen from a dropdown in the editor and colour-coded: L1 brown, L2 black, L3 grey. |
+| `tiles[].current_transformer` | string | empty | Optional current-transformer badge shown in the top-right corner (e.g. `CT1`). |
+| `tiles[].note` | string | empty | Optional note shown at the bottom of the tile, e.g. devices connected to this circuit breaker. Supports multiple lines (new lines). Click/tap the note to open a modal with the full text and the tile's phase/CT badges. |
+| `tiles[].aggregator` | boolean | `false` | When enabled (checkbox in the editor), tapping the tile opens a modal listing every tile that shares the same `phase` (reusing the same tile rendering). Handy as a per-phase summary tile. |
 | `tiles[].active` | boolean | `true` | When set to `false` (uncheck **Active** in the editor), the tile is **hidden from the main grid** and only appears inside the aggregator modal for its phase. |
 | `tiles[].unit` | string | entity unit | Optional per-tile display-unit override. Recognized current units are converted. |
 

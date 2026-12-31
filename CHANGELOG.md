@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.0 — 2026-12-31
+
+- The design of 0.9.0 is back: square tiles with the phase and current transformer as badges in the corners, the four level lamps in a column on the left, the name above the value, and the note in a strip of its own under the tile. The phase tile has its info icon again, and a card title is plain text without a disc.
+- Also back from 0.9.0: a narrow card wraps only when a tile would get narrower than 44px (92px in 0.10.0), and a note opens under the badges of its tile.
+- Still uses `@bitosome/ha-card-ui` 2.0.0. Readings, limits, colours, configuration and circuit order are unchanged.
+
 ## 0.10.0 — 2026-12-31
 
 - Every circuit is the family's tile, about 65px high (90px with a note) instead of a square: the phase is the disc on the left in its conductor colour, and the name, the value and the level bar stand beside it. A tile without a phase has a current icon in its disc.

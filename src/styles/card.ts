@@ -5,6 +5,7 @@ export const currentMonitorStyles = css`
     :host {
       color: var(--primary-text-color);
       font-family: var(--ha-font-family-body, var(--paper-font-body1_-_font-family, inherit));
+      --cmc-inactive-segment: var(--disabled-text-color, var(--secondary-text-color));
     }
 
     * {
@@ -26,196 +27,393 @@ export const currentMonitorStyles = css`
       padding: var(--tile-padding-large);
       /* One card-wide scope: glows remain below every reading and heading. */
       isolation: isolate;
-      container: monitor / inline-size;
     }
 
-    .family-header {
+    /* Typography comes from the shared .family-title; only the glow layer is local. */
+    h2.family-title {
       position: relative;
       z-index: 1;
-      /* A reading above the alert limit lights the disc in the colour of its glow. */
-      --family-brand-fill: var(--family-error);
+      color: var(--primary-text-color);
     }
 
-    /* Three to a row stand in the shared .family-tile-grid. For another count each tile keeps the
-     * width its reading needs, and a narrower card wraps to as many columns as fit. */
-    .tiles.columns {
+    .tiles {
+      --cmc-gap: var(--tile-gap);
       display: grid;
+      /* Honour the configured column count while each tile stays a 44px touch
+       * target; narrower cards wrap to as many columns as fit. */
       grid-template-columns: repeat(
         auto-fill,
-        minmax(max(92px, calc((100% - (var(--cmc-columns) - 1) * var(--tile-gap)) / var(--cmc-columns) - 0.1px)), 1fr)
+        minmax(max(44px, calc((100% - (var(--cmc-columns) - 1) * var(--cmc-gap)) / var(--cmc-columns) - 0.1px)), 1fr)
       );
-      gap: var(--tile-gap);
-    }
-    .tiles { width: 100%; }
-
-    @container monitor (max-width: 269px) {
-      .tiles.family-tile-grid > * { grid-column: span 3; }
+      gap: var(--cmc-gap);
+      width: 100%;
     }
 
-    /* One face for the reading and its note, each a button of its own. */
-    .face {
-      container: monitor-tile / inline-size;
+    .tiles.compact {
+      --cmc-gap: 6px;
+    }
+
+    .tiles.dense {
+      --cmc-gap: var(--small-gap);
+    }
+
+    .tile-wrap {
+      position: relative;
+      min-width: 0;
+    }
+
+    .tile {
+      --cmc-level-color: var(--primary-text-color);
+      position: relative;
+      z-index: 1;
       display: grid;
-    }
-    /* Room for two buttons, the reading above and the note below it. */
-    .face:has(.note-trigger) { grid-template-rows: auto 1fr; min-height: 88px; }
-    .tile { grid-row: 1 / -1; }
-
-    .tile,
-    .note-trigger {
-      display: block;
+      place-items: center;
       width: 100%;
       min-width: 0;
+      aspect-ratio: 1;
       margin: 0;
-      padding: 0;
+      padding: var(--tile-padding);
+      overflow: hidden;
       border: 0;
-      border-radius: inherit;
+      border-radius: var(--tile-border-radius);
       appearance: none;
-      background: transparent;
-      color: inherit;
+      background: var(--tile-face);
+      box-shadow: var(--tile-shadow-default);
+      color: var(--cmc-level-color);
       font: inherit;
       cursor: pointer;
-      touch-action: manipulation;
+      container-type: inline-size;
+      transition: transform 0.12s ease, background-color 0.16s ease;
       -webkit-tap-highlight-color: transparent;
     }
 
-    .tile { --cmc-level-color: var(--primary-text-color); }
     .tile.level-green { --cmc-level-color: var(--family-success); }
     .tile.level-yellow { --cmc-level-color: var(--family-caution); }
     .tile.level-orange { --cmc-level-color: var(--family-warning); }
     .tile.level-red { --cmc-level-color: var(--family-error); }
-    .tile.unavailable { cursor: default; }
 
-    .tile:focus-visible,
-    .note-trigger:focus-visible {
-      outline: 3px solid var(--primary-color);
-      outline-offset: -3px;
+    .tile.unavailable {
+      --cmc-level-color: var(--disabled-text-color, var(--secondary-text-color));
+      cursor: default;
     }
 
-    .family-device-disc.phase {
-      font-size: 13px;
-      font-weight: 700;
-      line-height: 1;
-    }
-
-    .tile.alert .family-device-disc:not(.phase) {
-      background: var(--family-error);
-      color: var(--icon-on-fill);
-    }
-
-    .tile .family-device-value { color: color-mix(in srgb, var(--cmc-level-color) 40%, var(--primary-text-color)); }
-
-    /* The four lamps of the physical meter. */
-    .meter {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: var(--small-gap);
-      align-self: stretch;
-      height: 6px;
-      margin-block: 3px 2px;
-      border-radius: 999px;
-      overflow: hidden;
-    }
-
-    .segment { background: color-mix(in srgb, var(--primary-text-color) 12%, transparent); }
-    .segment.active { background: var(--segment-color); }
-    .segment.green { --segment-color: var(--family-success); }
-    .segment.yellow { --segment-color: var(--family-caution); }
-    .segment.orange { --segment-color: var(--family-warning); }
-    .segment.red { --segment-color: var(--family-error); }
-
-    /* The note is the last line of its tile, under a button of its own that is 44px high. */
-    .note-line > span,
-    .note-trigger span {
-      display: -webkit-box;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
-      overflow: hidden;
-      overflow-wrap: anywhere;
-    }
-    .note-trigger {
-      position: absolute;
-      inset: auto 0 0;
-      z-index: 1;
-      height: 44px;
-    }
-    .note-trigger span { visibility: hidden; }
-
-    @container monitor-tile (max-width: 135px) {
-      .family-device-disc.phase { font-size: 12px; }
-      .meter { margin-inline: 4px; }
-      /* Beside the disc is no room for a note: it has the whole width under the reading, and the
-       * button reaches 16px up over the meter. */
-      .note-line { display: none; }
-      .note-trigger {
-        position: relative;
-        inset: auto;
-        display: grid;
-        align-items: start;
-        height: auto;
-        min-height: 44px;
-        margin-top: -16px;
-        padding: 18px 6px 8px;
-        color: var(--secondary-text-color);
-        font-family: var(--family-font);
-        font-size: 12px;
-        line-height: 16px;
-        text-align: center;
+    @media (hover: hover) {
+      .tile:hover {
+        transform: translateY(-1px);
+        box-shadow: var(--tile-shadow-hover);
       }
-      .note-trigger span { visibility: visible; }
-      .face.on .note-trigger { color: var(--family-muted-active); }
-      /* Readings of a row stay level when one note is longer than the next. */
-      .tile:has(+ .note-trigger) { grid-row: 1; min-height: 60px; }
     }
 
-    @container monitor-tile (max-width: 95px) {
-      .family-device-tile { --family-device-value-size: 16px; }
+    .tile:focus {
+      outline: none;
     }
 
-    /* IEC conductor colours: a domain choice shared by the tile discs and the page of a note. */
-    .phase-l1 {
-      --cmc-phase: #795548;
-      --cmc-phase-edge: #5d4037;
-      --cmc-phase-text: #fff;
-    }
-    .phase-l2 {
-      --cmc-phase: #212121;
-      --cmc-phase-edge: #000;
-      --cmc-phase-text: #fff;
-    }
-    .phase-l3 {
-      --cmc-phase: #9e9e9e;
-      --cmc-phase-edge: #757575;
-      --cmc-phase-text: #212121;
-    }
-    .family-device-disc:is(.phase-l1, .phase-l2, .phase-l3) {
-      box-sizing: border-box;
-      border: 1px solid var(--cmc-phase-edge);
-      background: var(--cmc-phase);
-      color: var(--cmc-phase-text);
+    .tile:focus-visible {
+      outline: 2px solid var(--primary-color);
+      outline-offset: 2px;
     }
 
-    /* The note beside its disc, as in a row. A long one starts level with it. */
-    .family-group.note {
-      grid-template-columns: auto minmax(0, 1fr);
-      column-gap: 12px;
+    .reading-center {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      display: grid;
+      place-items: center;
+      padding: 0 6%;
+      pointer-events: none;
+    }
+
+    .tile-meta {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .meta-header {
+      position: absolute;
+      top: var(--tile-padding);
+      left: var(--tile-padding);
+      right: var(--tile-padding);
+      display: grid;
+      gap: 2px;
+      justify-items: center;
+    }
+
+    .meta-badges {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--small-gap);
+      width: 100%;
+    }
+
+    .meta-badge {
+      max-width: 48%;
+      overflow: hidden;
+      padding: 1px 5px;
+      border: 1px solid color-mix(in srgb, var(--cmc-level-color) 30%, transparent);
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--cmc-level-color) 14%, transparent);
+      color: var(--cmc-level-color);
+      font-size: clamp(8px, 8cqw, 11px);
+      font-weight: 600;
+      line-height: 1.35;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .meta-badges:has(.meta-ct:only-child) {
+      justify-content: flex-end;
+    }
+
+    /* IEC conductor colours: a domain choice shared by tile badges and note chips. */
+    .meta-phase.phase-l1,
+    .family-chip.phase-l1 {
+      border-color: #5d4037;
+      background: #795548;
+      color: #fff;
+    }
+
+    .meta-phase.phase-l2,
+    .family-chip.phase-l2 {
+      border-color: #000;
+      background: #212121;
+      color: #fff;
+    }
+
+    .meta-phase.phase-l3,
+    .family-chip.phase-l3 {
+      border-color: #757575;
+      background: #9e9e9e;
+      color: #212121;
+    }
+
+    .family-chip.phase-l1,
+    .family-chip.phase-l2,
+    .family-chip.phase-l3 {
+      border-width: 1px;
+      border-style: solid;
+    }
+
+    .meta-name {
+      display: block;
+      max-width: 100%;
+      overflow: hidden;
+      color: var(--secondary-text-color);
+      font-size: clamp(10px, 9cqw, 14px);
+      font-weight: 600;
+      line-height: 1.1;
+      text-align: center;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .note-trigger {
+      position: relative;
+      z-index: 1;
+      display: block;
+      width: 100%;
+      min-height: 44px;
+      margin-top: 4px;
+      padding: 6px;
+      border: 0;
+      border-radius: var(--tile-border-radius);
+      background: var(--family-tile);
+      color: var(--secondary-text-color);
+      font: inherit;
+      font-family: var(--family-font);
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 1.4;
+      overflow-wrap: anywhere;
+      text-align: center;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .note-trigger span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+    .note-trigger:focus-visible { outline: 3px solid var(--primary-color); outline-offset: 2px; }
+
+    .note-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 8px;
     }
 
     .note-body {
-      display: grid;
-      align-items: center;
       color: var(--primary-text-color);
-      font-size: 14px;
-      line-height: 1.5;
+      font-size: 15px;
+      font-weight: 500;
+      line-height: 1.45;
       white-space: pre-wrap;
       overflow-wrap: anywhere;
     }
+
+    .agg-indicator {
+      position: absolute;
+      right: var(--small-gap);
+      bottom: var(--small-gap);
+      z-index: 3;
+      color: var(--secondary-text-color);
+      font-size: clamp(9px, 10cqw, 13px);
+      line-height: 1;
+      pointer-events: none;
+    }
+
+    .agg-indicator ha-icon { display: block; width: 16px; height: 16px; --mdc-icon-size: 16px; }
 
     .agg-panel { --family-dialog-width: 720px; }
 
     .agg-panel .family-dialog-body {
       /* The modal owns its own scope; individual rows must not isolate glows. */
       isolation: isolate;
-      container: monitor / inline-size;
+    }
+
+    .reading-anchor {
+      display: inline-flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 2px;
+      max-width: 100%;
+      line-height: 1;
+    }
+
+    .reading {
+      display: inline-block;
+      max-width: 100%;
+      overflow: hidden;
+      color: color-mix(in srgb, var(--cmc-level-color) 45%, var(--primary-text-color));
+      font-size: clamp(16px, 22cqw, 35px);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      letter-spacing: -0.02em;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .unit {
+      flex: 0 0 auto;
+      max-width: 5ch;
+      overflow: hidden;
+      color: var(--secondary-text-color);
+      font-size: 10px;
+      font-weight: 500;
+      line-height: 1;
+      letter-spacing: 0;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .meter {
+      position: absolute;
+      left: var(--tile-padding);
+      top: 50%;
+      display: grid;
+      grid-template-rows: repeat(4, 1fr);
+      gap: var(--small-gap);
+      width: clamp(5px, 7cqw, 11px);
+      height: clamp(28px, 40cqw, 56px);
+      transform: translateY(-50%);
+      pointer-events: none;
+    }
+
+    .segment {
+      display: block;
+      width: 100%;
+      min-height: 0;
+      border-radius: var(--small-gap);
+      background: var(--cmc-inactive-segment);
+      color: var(--segment-color);
+      opacity: 0.18;
+    }
+
+    .segment.green { --segment-color: var(--family-success); }
+    .segment.yellow { --segment-color: var(--family-caution); }
+    .segment.orange { --segment-color: var(--family-warning); }
+    .segment.red { --segment-color: var(--family-error); }
+
+    .segment.active {
+      background: currentColor;
+      box-shadow: 0 0 0.35em currentColor, 0 0 0.7em currentColor;
+      box-shadow: 0 0 0.35em currentColor, 0 0 0.7em color-mix(in srgb, currentColor 70%, transparent);
+      opacity: 1;
+    }
+
+    .tile.alert {
+      /* The red glow under the tile and the red reading carry the alert. */
+      background: var(--tile-face-active);
+    }
+
+    .tile.alert .meta-name,
+    .tile.alert .unit { color: var(--family-muted-active); }
+
+    .tile.alert .reading {
+      color: color-mix(in srgb, var(--family-error) 40%, var(--primary-text-color));
+    }
+
+    /* The word replaces the number, so it is sized to fit the tile instead. */
+    .reading.family-unavailable {
+      color: var(--family-unavailable);
+      font-size: clamp(8px, 13cqw, 16px);
+      font-weight: 500;
+      letter-spacing: 0;
+    }
+
+    @container (max-width: 64px) {
+      .meter {
+        left: var(--small-gap);
+        width: clamp(2px, 8cqw, 5px);
+        height: clamp(12px, 55cqw, 28px);
+      }
+
+      .meta-header {
+        top: var(--small-gap);
+        left: var(--small-gap);
+        right: var(--small-gap);
+        gap: 1px;
+      }
+
+      .meta-badge {
+        padding: 0 3px;
+        font-size: clamp(6px, 11cqw, 11px);
+      }
+
+      .meta-name {
+        font-size: clamp(7px, 15cqw, 12px);
+      }
+
+      .reading {
+        font-size: clamp(9px, 24cqw, 16px);
+      }
+
+      .reading.family-unavailable {
+        font-size: clamp(7px, 14cqw, 12px);
+      }
+
+
+    }
+
+    @container (max-width: 34px) {
+      .meter {
+        gap: 0;
+      }
+
+      .meta-name {
+        font-size: clamp(6px, 16cqw, 9px);
+      }
+
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .tile,
+      .tile.alert,
+      .tile.alert .reading,
+      .glow-under.alert,
+      .segment-alert {
+        animation: none;
+        transition: none;
+      }
     }
 `;
