@@ -2,7 +2,7 @@ import { LitElement, TemplateResult, html, nothing } from 'lit';
 import { currentMonitorStyles } from './styles/card';
 import { repeat } from 'lit/directives/repeat.js';
 import { designTokens } from './shared/design-tokens';
-import { familyStyles, dialogStyles, componentStyles, headerStyles, FamilyFlowController, renderFamilyDialog, stateChip, notice, showEntityMoreInfo, buildGlow, tileGlow, glowStyles, tileStyles, formatHassNumber, UNAVAILABLE_TEXT } from '@bitosome/ha-card-ui';
+import { familyStyles, dialogStyles, componentStyles, headerStyles, FamilyFlowController, renderFamilyDialog, stateChip, notice, showEntityMoreInfo, buildGlow, tileGlow, glowStyles, tileStyles, deviceTile, formatHassNumber, UNAVAILABLE_TEXT } from '@bitosome/ha-card-ui';
 import {
   CARD_TYPE,
   CARD_VERSION,
@@ -27,6 +27,12 @@ const SEGMENTS = ['green', 'yellow', 'orange', 'red'] as const;
 
 /** Drawn where a tile has no phase to show. */
 const CURRENT_ICON = 'mdi:current-ac';
+
+/** The theme's own error colour, as in the level bar. */
+const ALERT_GLOW = {
+  weak: 'color-mix(in srgb,var(--family-error) 16%,transparent)',
+  strong: 'color-mix(in srgb,var(--family-error) 30%,transparent)',
+};
 
 /** Three to a row is the shared tile grid; any other column count has a grid of its own. */
 const SHARED_GRID_COLUMNS = 3;
@@ -208,8 +214,6 @@ export class CurrentMonitorCard extends LitElement {
     const name = tile.name?.trim() || friendlyName || fallbackEntityName(entityId) || `Tile ${index + 1}`;
     const displayName = tile.name?.trim() || '';
     const phase = tile.phase?.trim() || '';
-    // The disc has room for "L1"; a longer text stands before the name.
-    const phaseInDisc = phase !== '' && phase.length <= 3;
     const isAggregator = tile.aggregator === true && !inModal && phase !== '';
     const circuits = isAggregator ? this._phaseCircuits(phase, config).length : 0;
     const currentTransformer = tile.current_transformer?.trim() || '';
@@ -228,16 +232,18 @@ export class CurrentMonitorCard extends LitElement {
       : UNAVAILABLE_TEXT;
     const ariaMeta = [phase, currentTransformer, note].filter(Boolean).join(' · ');
     const ariaLabel = ariaMeta ? `${name} (${ariaMeta}): ${ariaValue}` : `${name}: ${ariaValue}`;
+    // The disc has room for "L1", and says instead that a reading is missing. The phase then stands
+    // before the name, like a longer text; the page of a phase has it in its title.
+    const phaseInDisc = available && phase !== '' && phase.length <= 3;
     const label = [
-      phaseInDisc ? '' : phase,
+      phaseInDisc || inModal ? '' : phase,
       displayName,
       currentTransformer ? transformerLabel(currentTransformer) : '',
-    ].filter(Boolean).join(' · ');
+    ].filter(Boolean).join(' · ') || (phaseInDisc ? '' : phase);
 
-    // The markup of the shared `metricTile`, whose disc cannot hold a text such as "L1".
     return html`
       <div class="family-tile-wrap" role="listitem">
-        ${tileGlow(buildGlow({ weak: 'color-mix(in srgb,var(--family-error) 16%,transparent)', strong: 'color-mix(in srgb,var(--family-error) 30%,transparent)' }, 'static', reading.alert))}
+        ${tileGlow(buildGlow(ALERT_GLOW, 'static', reading.alert))}
         <div class="face family-device-face ${reading.alert ? 'on' : ''}">
           <button
             class="tile level-${level} ${reading.alert ? 'alert' : ''} ${reading.available ? '' : 'unavailable'} ${isAggregator ? 'is-aggregator' : ''}"
@@ -259,32 +265,30 @@ export class CurrentMonitorCard extends LitElement {
             @pointerleave=${this._abortHold}
             @click=${(event: MouseEvent) => this._handleTileClick(entityId, tile, inModal, event.currentTarget as HTMLElement)}
           >
-            <span class="family-device-tile reading" aria-hidden="true">
-              <span class="family-device-layout">
-                ${phaseInDisc
-                  ? html`<span class="family-device-disc phase ${phaseModifier(phase)}">${phase}</span>`
-                  : html`<span class="family-device-disc ${available ? '' : 'unavailable'}"
-                      ><ha-icon .icon=${available ? CURRENT_ICON : 'mdi:alert-circle-outline'}></ha-icon
-                    ></span>`}
-                <span class="family-device-text">
-                  ${label ? html`<span class="family-device-name">${label}</span>` : nothing}
-                  ${available
-                    ? html`<span class="family-device-value"
-                        ><span class="number">${display}</span><small class="unit">${unit}</small></span
-                      >`
-                    : html`<span class="family-device-state family-unavailable">${display}</span>`}
-                  <span class="meter">${SEGMENTS.map((color, segment) => html`<span
+            ${deviceTile({
+              name: label,
+              icon: CURRENT_ICON,
+              disc: phaseInDisc
+                ? html`<span class="family-device-disc phase ${phaseModifier(phase)}">${phase}</span>`
+                : undefined,
+              value: available ? display : '',
+              unit,
+              on: reading.alert,
+              tone: 'alert',
+              unavailable: !available,
+              body: html`${available
+                ? html`<span class="meter">${SEGMENTS.map((color, segment) => html`<span
                     class="segment ${color} ${segment < reading.level ? 'active' : ''}"
-                  ></span>`)}</span>
-                  ${circuits
-                    ? html`<span class="family-device-state">${circuits} ${circuits === 1 ? 'circuit' : 'circuits'}</span>`
-                    : nothing}
-                </span>
-              </span>
-            </span>
+                  ></span>`)}</span>`
+                : nothing}${circuits
+                ? html`<span class="family-device-state">${circuits} ${circuits === 1 ? 'circuit' : 'circuits'}</span>`
+                : nothing}${note
+                ? html`<span class="family-device-state note-line"><span>${note}</span></span>`
+                : nothing}`,
+            })}
           </button>
           ${note ? html`<button class="note-trigger" type="button" aria-label=${`Show note for ${displayName || name}`}
-            aria-haspopup="dialog" @click=${(event: MouseEvent) => this._openNote(displayName || name, phase, currentTransformer, note, event.currentTarget as HTMLElement)}><span>${note}</span></button>` : nothing}
+            aria-haspopup="dialog" @click=${(event: MouseEvent) => this._openNote(displayName, phase, currentTransformer, note, event.currentTarget as HTMLElement)}><span>${note}</span></button>` : nothing}
         </div>
       </div>
     `;
@@ -308,9 +312,17 @@ export class CurrentMonitorCard extends LitElement {
   private _renderDialog() {
     if (this._flow.current === 'note' && this._noteModal) {
       const modal = this._noteModal;
+      const transformer = modal.ct ? transformerLabel(modal.ct) : '';
       return renderFamilyDialog(this._flow, {
-        title: modal.title || 'Circuit note', className: 'note-panel',
-        content: html`<div class="note-badges">${modal.phase ? stateChip({label: modal.phase, ariaLabel: `Phase ${modal.phase}`, className: phaseModifier(modal.phase)}) : nothing}${modal.ct ? stateChip({label: transformerLabel(modal.ct)}) : nothing}</div><div class="note-body">${modal.note}</div>`,
+        // The words of the tile that opened it; what the title says is not repeated under it.
+        title: [modal.title, transformer].filter(Boolean).join(' · ') || 'Circuit note',
+        className: 'note-panel',
+        content: html`<div class="family-surface family-group">
+          ${modal.phase
+            ? html`<div class="note-badges">${stateChip({ label: modal.phase, ariaLabel: `Phase ${modal.phase}`, className: phaseModifier(modal.phase) })}</div>`
+            : nothing}
+          <div class="note-body">${modal.note}</div>
+        </div>`,
       });
     }
     const phase = this._aggregatorPhase;

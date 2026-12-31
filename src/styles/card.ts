@@ -57,8 +57,11 @@ export const currentMonitorStyles = css`
       container: monitor-tile / inline-size;
       display: grid;
     }
-    /* Readings of a row stay level when one note is longer than the next. */
-    .face:has(.note-trigger) { grid-template-rows: auto 1fr; }
+    /* Room for two buttons, the reading above and the note below it. */
+    .face:has(.note-trigger) { grid-template-rows: auto 1fr; min-height: 88px; }
+    .tile { grid-row: 1 / -1; }
+    /* No readings at the end of the tile: the bar reaches as far as the disc's inset. */
+    .tile .family-device-layout { grid-template-columns: auto minmax(0, 1fr); }
 
     .tile,
     .note-trigger {
@@ -91,8 +94,6 @@ export const currentMonitorStyles = css`
       outline-offset: -3px;
     }
 
-    .family-device-tile { display: block; }
-
     .family-device-disc.phase {
       font-size: 13px;
       font-weight: 700;
@@ -104,8 +105,7 @@ export const currentMonitorStyles = css`
       color: var(--icon-on-fill);
     }
 
-    .number { color: color-mix(in srgb, var(--cmc-level-color) 45%, var(--primary-text-color)); }
-    .tile.alert .number { color: color-mix(in srgb, var(--family-error) 40%, var(--primary-text-color)); }
+    .tile .family-device-value { color: color-mix(in srgb, var(--cmc-level-color) 40%, var(--primary-text-color)); }
 
     /* The four lamps of the physical meter. */
     .meter {
@@ -126,24 +126,8 @@ export const currentMonitorStyles = css`
     .segment.orange { --segment-color: var(--family-warning); }
     .segment.red { --segment-color: var(--family-error); }
 
-    /* The tile's second line: under the reading, beside the disc. It reaches 16px up over the
-     * meter, so both buttons are 44px high and the tile stays low. */
-    .note-trigger {
-      position: relative;
-      z-index: 1;
-      display: grid;
-      align-items: start;
-      min-height: 44px;
-      margin-top: -16px;
-      padding-block: 18px 8px;
-      padding-inline: 58px 12px;
-      color: var(--secondary-text-color);
-      font-family: var(--family-font);
-      font-size: 12px;
-      line-height: 16px;
-      text-align: start;
-    }
-    .face.on .note-trigger { color: var(--family-muted-active); }
+    /* The note is the last line of its tile, under a button of its own that is 44px high. */
+    .note-line > span,
     .note-trigger span {
       display: -webkit-box;
       -webkit-box-orient: vertical;
@@ -151,13 +135,39 @@ export const currentMonitorStyles = css`
       overflow: hidden;
       overflow-wrap: anywhere;
     }
-    @container monitor-tile (max-width: 210px) {
-      .note-trigger { padding-inline: 56px 10px; }
+    .note-trigger {
+      position: absolute;
+      inset: auto 0 0;
+      z-index: 1;
+      height: 44px;
     }
+    .note-trigger span { visibility: hidden; }
+
     @container monitor-tile (max-width: 135px) {
       .family-device-disc.phase { font-size: 12px; }
       .meter { margin-inline: 4px; }
-      .note-trigger { padding-inline: 6px; text-align: center; }
+      /* Beside the disc is no room for a note: it has the whole width under the reading, and the
+       * button reaches 16px up over the meter. */
+      .note-line { display: none; }
+      .note-trigger {
+        position: relative;
+        inset: auto;
+        display: grid;
+        align-items: start;
+        height: auto;
+        min-height: 44px;
+        margin-top: -16px;
+        padding: 18px 6px 8px;
+        color: var(--secondary-text-color);
+        font-family: var(--family-font);
+        font-size: 12px;
+        line-height: 16px;
+        text-align: center;
+      }
+      .note-trigger span { visibility: visible; }
+      .face.on .note-trigger { color: var(--family-muted-active); }
+      /* Readings of a row stay level when one note is longer than the next. */
+      .tile:has(+ .note-trigger) { grid-row: 1; min-height: 60px; }
     }
 
     @container monitor-tile (max-width: 95px) {
@@ -192,14 +202,12 @@ export const currentMonitorStyles = css`
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
-      margin-bottom: 8px;
     }
 
     .note-body {
       color: var(--primary-text-color);
-      font-size: 15px;
-      font-weight: 500;
-      line-height: 1.45;
+      font-size: 14px;
+      line-height: 1.5;
       white-space: pre-wrap;
       overflow-wrap: anywhere;
     }
