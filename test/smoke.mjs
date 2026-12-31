@@ -270,8 +270,8 @@ check('a phase note replaces the top layer instead of stacking competing dialogs
 check('a note stands on a tile face, under the name of its circuit',
   modalRoot.querySelector('dialog')?.getAttribute('aria-label') === 'Kitchen'
     && modalRoot.querySelector('.family-dialog-body .family-surface.family-group > .note-body'));
-check('the note phase chip keeps its IEC conductor colour hook',
-  modalRoot.querySelector('.note-badges .family-chip')?.classList.contains('phase-l1'));
+check('the phase is the disc beside the note, in its IEC conductor colour',
+  modalRoot.querySelector('.note > .family-device-disc.phase-l1[aria-label="Phase L1"] + .note-body'));
 modalRoot.querySelector('[aria-label="Back"]').click();
 await wait();
 check('Back from a note returns to the phase list',
@@ -373,7 +373,7 @@ check('a circuit shows its name, transformer, value and note',
 shapeRoot.querySelector('dialog .note-trigger').click(); await wait();
 check('a note is titled like its tile and repeats only the phase',
   words(shapeRoot.querySelector('dialog h2')) === '25 · CT 10'
-    && [...shapeRoot.querySelectorAll('.note-badges .family-chip')].map((chip) => chip.title).join() === 'L1');
+    && words(shapeRoot.querySelector('dialog .note')) === 'L1 Carport charger');
 shapeRoot.querySelector('dialog .family-dialog-header [title="Close"]').click(); await wait();
 shapeCard.hass = { states: { ...editor.hass.states, 'sensor.first': { state: 'unavailable', attributes: {} } } };
 await wait();
@@ -391,6 +391,18 @@ check('another column count has a grid with that many columns',
     && !shapeRoot.querySelector('.family-tile-grid'));
 check('a phase too long for the disc stands before the name',
   words([...shapeRoot.querySelectorAll('.tile')].at(-1).querySelector('.family-device-name')) === 'Neutral · Attic');
+shapeCard.setConfig({ ...shape, tiles: [
+  { entity: 'sensor.second', name: 'Attic', phase: 'Neutral', note: 'Attic lights' },
+  { entity: 'sensor.third', name: 'Hall', note: 'Hall lights' },
+] });
+await wait();
+for (const [index, title, note] of [[0, 'Neutral · Attic', 'Attic lights'], [1, 'Hall', 'Hall lights']]) {
+  shapeRoot.querySelectorAll('.note-trigger')[index].click(); await wait();
+  check(`the note of a tile without a phase in its disc has the icon of that tile: ${title}`,
+    words(shapeRoot.querySelector('dialog h2')) === title && words(shapeRoot.querySelector('dialog .note')) === note
+      && shapeRoot.querySelector('dialog .note > .family-device-disc ha-icon')?.icon === 'mdi:current-ac');
+  shapeRoot.querySelector('dialog .family-dialog-header [title="Close"]').click(); await wait();
+}
 shapeCard.remove();
 
 const failed = checks.filter(([, passed]) => !passed);
