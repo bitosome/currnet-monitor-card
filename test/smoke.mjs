@@ -79,16 +79,16 @@ check('alert state is included in the accessible name', cardRoot?.querySelector(
 check('unknown states use unavailable presentation', cardRoot?.querySelector('[data-index="9"]')?.classList.contains('unavailable'));
 check('unavailable states use unavailable presentation', cardRoot?.querySelector('[data-index="10"]')?.classList.contains('unavailable'));
 check('unavailable readings say Unavailable without a unit',
-  cardRoot?.querySelector('[data-index="10"] .family-unavailable')?.textContent === 'Unavailable'
-    && !cardRoot?.querySelector('[data-index="10"] .number')
-    && !cardRoot?.querySelector('[data-index="10"] .unit')
+  cardRoot?.querySelector('[data-index="10"] .family-device-state')?.textContent.trim() === 'Unavailable'
+    && cardRoot?.querySelector('[data-index="10"] .family-device-disc.unavailable ha-icon')?.icon === 'mdi:alert-circle-outline'
+    && !cardRoot?.querySelector('[data-index="10"] .family-device-value')
     && cardRoot?.querySelector('[data-index="10"]')?.getAttribute('aria-label')?.endsWith(': Unavailable'));
 check('the card title stands in the shared header, whose disc lights up for an alert',
   cardRoot?.querySelector('.family-header h2')?.classList.contains('family-title')
     && cardRoot?.querySelector('.family-header .family-brand.on ha-icon')?.icon === 'mdi:current-ac'
     && Card.elementStyles.some((style) => /(^|[\s,}])\.family-title\s*\{[^}]*font-size/.test(style.cssText || '')));
 check('tile columns keep the width that a reading needs', Card.elementStyles.some((style) => style.cssText?.includes('max(92px')));
-check('entity unit is displayed', cardRoot?.querySelector('[data-index="2"] .unit')?.textContent === 'mA');
+check('entity unit is displayed', cardRoot?.querySelector('[data-index="2"] .family-device-value small')?.textContent === 'mA');
 check('exact 4 A stays at level one', cardRoot?.querySelector('[data-index="11"]')?.getAttribute('data-meter-level') === '1');
 check('exact 8 A stays at level two', cardRoot?.querySelector('[data-index="12"]')?.getAttribute('data-meter-level') === '2');
 check('exact 12 A stays at level three', cardRoot?.querySelector('[data-index="13"]')?.getAttribute('data-meter-level') === '3');
@@ -123,16 +123,16 @@ convertedUnitCard.setConfig({
 convertedUnitCard.hass = { states };
 document.body.appendChild(convertedUnitCard);
 await wait();
+const convertedReading = () => convertedUnitCard.shadowRoot?.querySelector('.family-device-value')?.textContent.trim();
 convertedUnitCard.hass = { states, locale: { language: 'en', number_format: 'decimal_comma' } };
 await wait();
 check('readings follow the Home Assistant number format',
-  convertedUnitCard.shadowRoot?.querySelector('.number')?.textContent === '6,0');
+  convertedReading() === '6,0A');
 convertedUnitCard.hass = { states };
 await wait();
 check(
   'recognized unit overrides convert the displayed value',
-  convertedUnitCard.shadowRoot?.querySelector('.number')?.textContent === '6.0'
-    && convertedUnitCard.shadowRoot?.querySelector('.unit')?.textContent === 'A'
+  convertedReading() === '6.0A'
     && convertedUnitCard.shadowRoot?.querySelector('.tile')?.getAttribute('data-meter-level') === '2',
 );
 
@@ -267,6 +267,9 @@ await wait();
 check('a phase note replaces the top layer instead of stacking competing dialogs',
   modalRoot.querySelectorAll('dialog').length === 1 && modalRoot.querySelector('dialog')?.open &&
   modalRoot.querySelector('.note-body')?.textContent.includes('Kitchen circuit documentation'));
+check('a note stands on a tile face, under the name of its circuit',
+  modalRoot.querySelector('dialog')?.getAttribute('aria-label') === 'Kitchen'
+    && modalRoot.querySelector('.family-dialog-body .family-surface.family-group > .note-body'));
 check('the note phase chip keeps its IEC conductor colour hook',
   modalRoot.querySelector('.note-badges .family-chip')?.classList.contains('phase-l1'));
 modalRoot.querySelector('[aria-label="Back"]').click();
@@ -360,13 +363,25 @@ check('a phase without a name shows its value, meter and number of circuits',
 check('a tile without a phase has an icon in its disc and nothing at its end',
   hall.querySelector('.family-device-disc ha-icon')?.icon === 'mdi:current-ac' && hall.querySelectorAll('ha-icon').length === 1);
 check('the note is a second line on the face of its tile',
-  words(hall.parentElement.querySelector(':scope > .note-trigger')) === 'Hall lights'
+  words(hall.querySelector('.family-device-text').lastElementChild) === 'Hall lights'
+    && words(hall.parentElement.querySelector(':scope > .note-trigger')) === 'Hall lights'
     && hall.parentElement.classList.contains('family-device-face'));
 check('a named transformer keeps its name', words(hall.querySelector('.family-device-name')) === 'Hall · CT3');
 firstPhase.click(); await wait();
 check('a circuit shows its name, transformer, value and note',
-  words(shapeRoot.querySelector('dialog .face')) === 'L1 25 · CT 10 1.00A Carport charger');
+  words(shapeRoot.querySelector('dialog .tile')) === 'L1 25 · CT 10 1.00A Carport charger');
+shapeRoot.querySelector('dialog .note-trigger').click(); await wait();
+check('a note is titled like its tile and repeats only the phase',
+  words(shapeRoot.querySelector('dialog h2')) === '25 · CT 10'
+    && [...shapeRoot.querySelectorAll('.note-badges .family-chip')].map((chip) => chip.title).join() === 'L1');
 shapeRoot.querySelector('dialog .family-dialog-header [title="Close"]').click(); await wait();
+shapeCard.hass = { states: { ...editor.hass.states, 'sensor.first': { state: 'unavailable', attributes: {} } } };
+await wait();
+check('a phase without a reading keeps its name beside the shared alert disc',
+  words(firstPhase.querySelector('.family-device-name')) === 'L1'
+    && firstPhase.querySelector('.family-device-layout').firstElementChild.classList.contains('unavailable')
+    && !firstPhase.querySelector('.phase, .meter'));
+shapeCard.hass = { states: editor.hass.states };
 shapeCard.setConfig({ ...shape, columns: 4, tiles: [
   ...shape.tiles.slice(0, 3), { entity: 'sensor.second', name: 'Attic', phase: 'Neutral' },
 ] });
