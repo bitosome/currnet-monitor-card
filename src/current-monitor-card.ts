@@ -2,7 +2,7 @@ import { LitElement, TemplateResult, html, nothing } from 'lit';
 import { currentMonitorStyles } from './styles/card';
 import { repeat } from 'lit/directives/repeat.js';
 import { designTokens } from './shared/design-tokens';
-import { familyStyles, dialogStyles, componentStyles, headerStyles, FamilyFlowController, renderFamilyDialog, stateChip, notice, showEntityMoreInfo, buildGlow, tileGlow, glowStyles, uiIcon, formatHassNumber, UNAVAILABLE_TEXT } from '@bitosome/ha-card-ui';
+import { familyStyles, dialogStyles, componentStyles, headerStyles, FamilyFlowController, renderFamilyDialog, stateChip, notice, showEntityMoreInfo, buildGlow, tileGlow, glowStyles, tileStyles, formatHassNumber, UNAVAILABLE_TEXT } from '@bitosome/ha-card-ui';
 import {
   CARD_TYPE,
   CARD_VERSION,
@@ -23,12 +23,13 @@ import type {
 } from './types';
 import './current-monitor-card-editor';
 
-const SEGMENTS = [
-  { index: 3, className: 'red', label: 'red' },
-  { index: 2, className: 'orange', label: 'orange' },
-  { index: 1, className: 'yellow', label: 'yellow' },
-  { index: 0, className: 'green', label: 'green' },
-] as const;
+const SEGMENTS = ['green', 'yellow', 'orange', 'red'] as const;
+
+/** Drawn where a tile has no phase to show. */
+const CURRENT_ICON = 'mdi:current-ac';
+
+/** Three to a row is the shared tile grid; any other column count has a grid of its own. */
+const SHARED_GRID_COLUMNS = 3;
 
 function levelClass(level: MeterLevel): string {
   return ['neutral', 'green', 'yellow', 'orange', 'red'][level] || 'neutral';
@@ -37,6 +38,11 @@ function levelClass(level: MeterLevel): string {
 /** IEC conductor colour hook shared by tile badges and the note dialog chip. */
 function phaseModifier(phase: string): string {
   return /^l[123]$/i.test(phase) ? `phase-${phase.toLowerCase()}` : '';
+}
+
+/** A bare number does not say what it counts. */
+function transformerLabel(transformer: string): string {
+  return /^\d/.test(transformer) ? `CT\u00a0${transformer}` : transformer;
 }
 
 function textAttribute(entity: HassEntity | undefined, key: string): string {
@@ -119,8 +125,10 @@ export class CurrentMonitorCard extends LitElement {
     const activeCount = this._config.tiles.filter((tile) => tile.active !== false).length;
     const renderedColumns = Math.min(this._config.columns, Math.max(1, activeCount));
     const rows = Math.ceil(Math.max(1, activeCount) / renderedColumns);
-    const unitsPerGridRow = Math.max(1, Math.ceil(8 / renderedColumns));
-    return Math.max(1, rows * unitsPerGridRow + (this._config.name.trim() ? 1 : 0));
+    const noted = this._config.tiles.some((tile) => tile.active !== false && tile.note?.trim());
+    // Home Assistant counts in units of 50px.
+    const height = 24 + rows * (noted ? 108 : 68) + (this._config.name.trim() ? 72 : 0);
+    return Math.max(1, Math.ceil(height / 50));
   }
 
   protected render(): TemplateResult {
@@ -131,56 +139,81 @@ export class CurrentMonitorCard extends LitElement {
       .map((tile, index) => ({ tile, index }))
       .filter(({ tile }) => tile.active !== false);
     const renderedColumns = Math.min(config.columns, Math.max(1, activeTiles.length));
-    const densityClass = renderedColumns >= 9 ? 'dense' : renderedColumns >= 6 ? 'compact' : '';
+    const alert = !this._configurationError
+      && activeTiles.some(({ tile }) => this._reading(tile, config).reading.alert);
 
     return html`
       <ha-card class="monitor-card">
         <div class="content">
-          ${title ? html`<h2 class="family-title">${title}</h2>` : nothing}
+          ${title
+            ? html`<header class="family-header">
+                <span class="family-brand ${alert ? 'on' : ''}"><ha-icon .icon=${CURRENT_ICON} aria-hidden="true"></ha-icon></span>
+                <div class="family-identity"><h2 class="family-title">${title}</h2></div>
+              </header>`
+            : nothing}
           ${this._configurationError
             ? notice({ tone: 'error', message: this._configurationError, className: 'configuration-error' })
             : activeTiles.length === 0
               ? notice({ tone: 'accent', message: 'Add at least one current sensor in the card editor.', className: 'empty-state' })
-              : html`
-                <div
-                  class="tiles ${densityClass}"
-                  style=${`--cmc-columns:${renderedColumns}`}
-                  role="list"
-                  aria-label=${title || 'Current readings'}
-                >
-                  ${repeat(
-                    activeTiles,
-                    ({ tile, index }) => `${tile.entity || 'empty'}-${index}`,
-                    ({ tile, index }) => this._renderTile(tile, index, config),
-                  )}
-                </div>
-              `}
+              : this._renderTiles(activeTiles, config, title || 'Current readings')}
         </div>
         ${this._renderDialog()}
       </ha-card>
     `;
   }
 
+  private _renderTiles(
+    tiles: Array<{ tile: CurrentMonitorTileConfig; index: number }>,
+    config: NormalizedCurrentMonitorCardConfig,
+    label: string,
+    inModal = false,
+  ): TemplateResult {
+    const columns = Math.min(config.columns, Math.max(1, tiles.length));
+    return html`<div
+      class="tiles ${columns === SHARED_GRID_COLUMNS ? 'family-tile-grid' : 'columns'}"
+      style=${`--cmc-columns:${columns}`}
+      role="list"
+      aria-label=${label}
+    >${repeat(
+      tiles,
+      ({ tile, index }) => `${tile.entity || 'empty'}-${index}`,
+      ({ tile, index }) => this._renderTile(tile, index, config, inModal),
+    )}</div>`;
+  }
+
+  /** The circuits that an aggregator tile of this phase opens. */
+  private _phaseCircuits(phase: string, config: NormalizedCurrentMonitorCardConfig) {
+    return config.tiles
+      .map((tile, index) => ({ tile, index }))
+      .filter(({ tile }) => (tile.phase?.trim() || '').toLowerCase() === phase.toLowerCase() && tile.aggregator !== true);
+  }
+
+  private _reading(tile: CurrentMonitorTileConfig, config: NormalizedCurrentMonitorCardConfig) {
+    const entityId = tile.entity?.trim() || '';
+    const entity = entityId ? this.hass?.states?.[entityId] : undefined;
+    const entityUnit = textAttribute(entity, 'unit_of_measurement');
+    const sourceUnit = entityUnit || config.unit.trim() || 'A';
+    const unit = tile.unit?.trim() || sourceUnit;
+    return { entityId, entity, sourceUnit, unit, reading: meterReading(entity?.state, config.limits, sourceUnit) };
+  }
+
   private _renderTile(
     tile: CurrentMonitorTileConfig,
     index: number,
     config: NormalizedCurrentMonitorCardConfig,
-    inModal = false,
+    inModal: boolean,
   ): TemplateResult {
-    const entityId = tile.entity?.trim() || '';
-    const entity = entityId ? this.hass?.states?.[entityId] : undefined;
+    const { entityId, entity, sourceUnit, unit, reading } = this._reading(tile, config);
     const friendlyName = textAttribute(entity, 'friendly_name');
     const name = tile.name?.trim() || friendlyName || fallbackEntityName(entityId) || `Tile ${index + 1}`;
     const displayName = tile.name?.trim() || '';
     const phase = tile.phase?.trim() || '';
-    const phaseClass = phaseModifier(phase);
+    // The disc has room for "L1"; a longer text stands before the name.
+    const phaseInDisc = phase !== '' && phase.length <= 3;
     const isAggregator = tile.aggregator === true && !inModal && phase !== '';
+    const circuits = isAggregator ? this._phaseCircuits(phase, config).length : 0;
     const currentTransformer = tile.current_transformer?.trim() || '';
     const note = tile.note?.trim() || '';
-    const entityUnit = textAttribute(entity, 'unit_of_measurement');
-    const sourceUnit = entityUnit || config.unit.trim() || 'A';
-    const unit = tile.unit?.trim() || entityUnit || config.unit.trim() || 'A';
-    const reading = meterReading(entity?.state, config.limits, sourceUnit);
     const displayValue = reading.value === undefined
       ? undefined
       : convertCurrentUnit(reading.value, sourceUnit, unit);
@@ -195,69 +228,64 @@ export class CurrentMonitorCard extends LitElement {
       : UNAVAILABLE_TEXT;
     const ariaMeta = [phase, currentTransformer, note].filter(Boolean).join(' · ');
     const ariaLabel = ariaMeta ? `${name} (${ariaMeta}): ${ariaValue}` : `${name}: ${ariaValue}`;
+    const label = [
+      phaseInDisc ? '' : phase,
+      displayName,
+      currentTransformer ? transformerLabel(currentTransformer) : '',
+    ].filter(Boolean).join(' · ');
 
+    // The markup of the shared `metricTile`, whose disc cannot hold a text such as "L1".
     return html`
-      <div class="tile-wrap" role="listitem">
+      <div class="family-tile-wrap" role="listitem">
         ${tileGlow(buildGlow({ weak: 'color-mix(in srgb,var(--family-error) 16%,transparent)', strong: 'color-mix(in srgb,var(--family-error) 30%,transparent)' }, 'static', reading.alert))}
-        <button
-          class="tile level-${level} ${reading.alert ? 'alert' : ''} ${reading.available ? '' : 'unavailable'} ${isAggregator ? 'is-aggregator' : ''}"
-          type="button"
-          data-index=${index}
-          data-entity=${entityId}
-          data-meter-level=${reading.level}
-          aria-label=${isAggregator ? `${ariaLabel} (aggregator)` : ariaLabel}
-          aria-disabled=${entityId || isAggregator ? 'false' : 'true'}
-          aria-haspopup=${entityId || isAggregator ? 'dialog' : nothing}
-          title=${isAggregator
-            ? `Show all ${phase} circuits`
-            : entityId
-              ? `${ariaLabel}`
-              : `${name} \u00b7 choose a sensor in the editor`}
-          @pointerdown=${() => this._startHold(isAggregator ? '' : entityId)}
-          @pointerup=${this._finishHold}
-          @pointercancel=${this._abortHold}
-          @pointerleave=${this._abortHold}
-          @click=${(event: MouseEvent) => this._handleTileClick(entityId, tile, inModal, event.currentTarget as HTMLElement)}
-        >
-          ${isAggregator
-            ? html`<span class="agg-indicator" aria-hidden="true">${uiIcon("details")}</span>`
-            : nothing}
-          <span class="meter" aria-hidden="true">
-            ${SEGMENTS.map((segment) => html`
-              <span
-                class="segment ${segment.className} ${segment.index < reading.level ? 'active' : ''} ${reading.alert && segment.index === 3 ? 'segment-alert' : ''}"
-                title=${segment.label}
-              ></span>
-            `)}
-          </span>
-          <span class="reading-center" aria-hidden="true">
-            <span class="reading-anchor">
-              <span class="reading ${available ? '' : 'family-unavailable'}">${display}</span>
-              ${available ? html`<span class="unit">${unit}</span>` : nothing}
-            </span>
-          </span>
-          <span class="tile-meta" aria-hidden="true">
-            ${phase || currentTransformer || displayName
-              ? html`
-                <span class="meta-header">
-                  ${phase || currentTransformer
-                    ? html`
-                      <span class="meta-badges">
-                        ${phase ? html`<span class="meta-badge meta-phase ${phaseClass}">${phase}</span>` : nothing}
-                        ${currentTransformer
-                          ? html`<span class="meta-badge meta-ct">${currentTransformer}</span>`
-                          : nothing}
-                      </span>
-                    `
+        <div class="face family-device-face ${reading.alert ? 'on' : ''}">
+          <button
+            class="tile level-${level} ${reading.alert ? 'alert' : ''} ${reading.available ? '' : 'unavailable'} ${isAggregator ? 'is-aggregator' : ''}"
+            type="button"
+            data-index=${index}
+            data-entity=${entityId}
+            data-meter-level=${reading.level}
+            aria-label=${isAggregator ? `${ariaLabel} (aggregator)` : ariaLabel}
+            aria-disabled=${entityId || isAggregator ? 'false' : 'true'}
+            aria-haspopup=${entityId || isAggregator ? 'dialog' : nothing}
+            title=${isAggregator
+              ? `Show all ${phase} circuits`
+              : entityId
+                ? `${ariaLabel}`
+                : `${name} \u00b7 choose a sensor in the editor`}
+            @pointerdown=${() => this._startHold(isAggregator ? '' : entityId)}
+            @pointerup=${this._finishHold}
+            @pointercancel=${this._abortHold}
+            @pointerleave=${this._abortHold}
+            @click=${(event: MouseEvent) => this._handleTileClick(entityId, tile, inModal, event.currentTarget as HTMLElement)}
+          >
+            <span class="family-device-tile reading" aria-hidden="true">
+              <span class="family-device-layout">
+                ${phaseInDisc
+                  ? html`<span class="family-device-disc phase ${phaseModifier(phase)}">${phase}</span>`
+                  : html`<span class="family-device-disc ${available ? '' : 'unavailable'}"
+                      ><ha-icon .icon=${available ? CURRENT_ICON : 'mdi:alert-circle-outline'}></ha-icon
+                    ></span>`}
+                <span class="family-device-text">
+                  ${label ? html`<span class="family-device-name">${label}</span>` : nothing}
+                  ${available
+                    ? html`<span class="family-device-value"
+                        ><span class="number">${display}</span><small class="unit">${unit}</small></span
+                      >`
+                    : html`<span class="family-device-state family-unavailable">${display}</span>`}
+                  <span class="meter">${SEGMENTS.map((color, segment) => html`<span
+                    class="segment ${color} ${segment < reading.level ? 'active' : ''}"
+                  ></span>`)}</span>
+                  ${circuits
+                    ? html`<span class="family-device-state">${circuits} ${circuits === 1 ? 'circuit' : 'circuits'}</span>`
                     : nothing}
-                  ${displayName ? html`<span class="meta-name">${displayName}</span>` : nothing}
                 </span>
-              `
-              : nothing}
-          </span>
-        </button>
-        ${note ? html`<button class="note-trigger" type="button" aria-label=${`Show note for ${displayName || name}`}
-          aria-haspopup="dialog" @click=${(event: MouseEvent) => this._openNote(displayName || name, phase, currentTransformer, note, event.currentTarget as HTMLElement)}><span>${note}</span></button>` : nothing}
+              </span>
+            </span>
+          </button>
+          ${note ? html`<button class="note-trigger" type="button" aria-label=${`Show note for ${displayName || name}`}
+            aria-haspopup="dialog" @click=${(event: MouseEvent) => this._openNote(displayName || name, phase, currentTransformer, note, event.currentTarget as HTMLElement)}><span>${note}</span></button>` : nothing}
+        </div>
       </div>
     `;
   }
@@ -282,18 +310,18 @@ export class CurrentMonitorCard extends LitElement {
       const modal = this._noteModal;
       return renderFamilyDialog(this._flow, {
         title: modal.title || 'Circuit note', className: 'note-panel',
-        content: html`<div class="note-badges">${modal.phase ? stateChip({label: modal.phase, ariaLabel: `Phase ${modal.phase}`, className: phaseModifier(modal.phase)}) : nothing}${modal.ct ? stateChip({label: `CT ${modal.ct}`}) : nothing}</div><div class="note-body">${modal.note}</div>`,
+        content: html`<div class="note-badges">${modal.phase ? stateChip({label: modal.phase, ariaLabel: `Phase ${modal.phase}`, className: phaseModifier(modal.phase)}) : nothing}${modal.ct ? stateChip({label: transformerLabel(modal.ct)}) : nothing}</div><div class="note-body">${modal.note}</div>`,
       });
     }
     const phase = this._aggregatorPhase;
     if (!phase || !this._config) return nothing;
     const config = this._config;
-    const phaseTiles = config.tiles.map((tile, index) => ({tile,index})).filter(({tile}) => (tile.phase?.trim() || '').toLowerCase() === phase.toLowerCase() && tile.aggregator !== true);
-    const columns = Math.min(config.columns, Math.max(1, phaseTiles.length));
+    const phaseTiles = this._phaseCircuits(phase, config);
+    const title = `Phase ${phase} · ${phaseTiles.length} ${phaseTiles.length === 1 ? 'circuit' : 'circuits'}`;
     return renderFamilyDialog(this._flow, {
-      title: `Phase ${phase} · ${phaseTiles.length} ${phaseTiles.length === 1 ? 'circuit' : 'circuits'}`,
+      title,
       className: 'agg-panel', wide: true,
-      content: html`<div class="tiles" style=${`--cmc-columns:${columns}`} role="list">${repeat(phaseTiles, ({index}) => `agg-${index}`, ({tile,index}) => this._renderTile(tile,index,config,true))}</div>`,
+      content: this._renderTiles(phaseTiles, config, title, true),
     });
   }
 
@@ -355,7 +383,7 @@ export class CurrentMonitorCard extends LitElement {
     this._openMoreInfo(entityId);
   }
 
-  static styles = [designTokens, familyStyles, dialogStyles, componentStyles, headerStyles, glowStyles, currentMonitorStyles];
+  static styles = [designTokens, familyStyles, dialogStyles, componentStyles, headerStyles, glowStyles, tileStyles, currentMonitorStyles];
 }
 
 if (!customElements.get('current-monitor-card')) {

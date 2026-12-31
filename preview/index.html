@@ -40,7 +40,7 @@
       .stage > p, .editor-stage > p { color: var(--secondary-text-color); margin: 0 0 12px; }
       .editor-shell { max-height: 86vh; overflow: auto; padding: 4px 8px 20px 4px; }
       ha-card, ha-sortable { display: block; }
-      ha-icon { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; font-size: 14px; }
+      ha-icon { display: inline-flex; width: 20px; height: 20px; }
       @media (max-width: 900px) { main { grid-template-columns: 1fr; } body { padding: 16px; } }
     </style>
   </head>
@@ -58,6 +58,20 @@
 
     <script type="module">
       document.documentElement.dataset.theme = new URLSearchParams(location.search).get('theme') || 'dark';
+      // Material Design Icons (Apache-2.0), only those the card and its editor use.
+      const ICONS = {
+        'current-ac': 'M12.43 11C12.28 10.84 10 7 7 7S2.32 10.18 2 11V13H11.57C11.72 13.16 14 17 17 17S21.68 13.82 22 13V11H12.43M7 9C8.17 9 9.18 9.85 10 11H4.31C4.78 10.17 5.54 9 7 9M17 15C15.83 15 14.82 14.15 14 13H19.69C19.22 13.83 18.46 15 17 15Z',
+        'alert-circle-outline': 'M11,15H13V17H11V15M11,7H13V13H11V7M12,2C6.47,2 2,6.5 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20Z',
+        'alert-outline': 'M12,2L1,21H23M12,6L19.53,19H4.47M11,10V14H13V10M11,16V18H13V16',
+        'information-outline': 'M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z',
+        'arrow-left': 'M20,11V13H8L13.5,18.5L12.08,19.92L4.16,12L12.08,4.08L13.5,5.5L8,11H20Z',
+        'close': 'M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z',
+        'plus': 'M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z',
+        'delete': 'M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z',
+        'arrow-up': 'M13,20H11V8L5.5,13.5L4.08,12.08L12,4.16L19.92,12.08L18.5,13.5L13,8V20Z',
+        'arrow-down': 'M11,4H13V16L18.5,10.5L19.92,11.92L12,19.84L4.08,11.92L5.5,10.5L11,16V4Z',
+        'drag': 'M7,19V17H9V19H7M11,19V17H13V19H11M15,19V17H17V19H15M7,15V13H9V15H7M11,15V13H13V15H11M15,15V13H17V15H15M7,11V9H9V11H7M11,11V9H13V11H11M15,11V9H17V11H15M7,7V5H9V7H7M11,7V5H13V7H11M15,7V5H17V7H15Z',
+      };
       class PreviewIcon extends HTMLElement {
         static get observedAttributes() { return ['icon']; }
         connectedCallback() { this.render(); }
@@ -65,9 +79,8 @@
         set icon(value) { this.setAttribute('icon', value); }
         get icon() { return this.getAttribute('icon'); }
         render() {
-          const icon = this.getAttribute('icon') || '';
-          if (icon === 'mdi:close') { this.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z" /></svg>'; return; }
-          this.textContent = icon.includes('plus') ? '+' : icon.includes('delete') ? '×' : icon.includes('up') ? '↑' : icon.includes('down') ? '↓' : icon.includes('drag') ? '⠿' : '•';
+          const path = ICONS[(this.getAttribute('icon') || '').replace('mdi:', '')] || '';
+          this.innerHTML = `<svg viewBox="0 0 24 24" width="100%" height="100%" fill="currentColor" aria-hidden="true"><path d="${path}" /></svg>`;
         }
       }
       class PreviewForm extends HTMLElement {
@@ -82,7 +95,10 @@
           this.innerHTML = `<label style="display:grid;gap:4px;color:var(--secondary-text-color);font-size:12px;font-weight:700"><span>Current sensor</span><input value="${entity}" style="min-height:42px;padding:9px 10px;border:1px solid var(--divider-color);border-radius:8px;background:var(--secondary-background-color);color:var(--primary-text-color)" /></label>`;
         }
       }
-      if (!customElements.get('ha-card')) customElements.define('ha-card', class extends HTMLElement {});
+      if (!customElements.get('ha-card')) customElements.define('ha-card', class extends HTMLElement {
+        // In a shadow root the page's styles do not reach it.
+        connectedCallback() { this.style.display = 'block'; }
+      });
       if (!customElements.get('ha-icon')) customElements.define('ha-icon', PreviewIcon);
       if (!customElements.get('ha-form')) customElements.define('ha-form', PreviewForm);
       if (!customElements.get('ha-sortable')) customElements.define('ha-sortable', class extends HTMLElement {});
@@ -118,6 +134,27 @@
           { ...tiles[2], name: 'Phase L3', phase: 'L3', aggregator: true },
           ...tiles.slice(3).map((tile, index) => ({ ...tile, phase: `L${index % 3 + 1}`, active: false,
             note: `${tile.name} circuit. Isolate this circuit before maintenance. Reference documentation is available in Home Assistant.` })),
+        ];
+      }
+      // Three phases on the card; a tap shows the circuits of one, each with its breaker, transformer and note.
+      if (new URLSearchParams(location.search).get('scenario') === 'phases') {
+        const circuits = [
+          ['L1', '25', '10', 6.42, 'Carport charger'], ['L1', '1', '1', 0.31, 'Kitchen sockets\nDishwasher'],
+          ['L1', '4', '2', 1.86, 'Living room'], ['L1', '7', '', 17.24, ''], ['L1', '', '3', 0, 'Spare way'],
+          ['L2', '26', '11', 6.38, 'Carport charger'], ['L2', '2', '4', 9.03, 'Sauna'],
+          ['L3', '27', '12', 6.51, 'Carport charger'], ['L3', '3', '5', 'unavailable', 'Heat pump'],
+        ];
+        const phases = [['L1', 8.59], ['L2', 15.41], ['L3', 6.51]];
+        const add = (id, state) => {
+          states[id] = { state: String(state), attributes: { friendly_name: 'Current', unit_of_measurement: 'A', device_class: 'current' } };
+          return id;
+        };
+        Object.assign(config, { name: '', columns: 3, decimal_places: 2, unit: '' });
+        config.tiles = [
+          ...phases.map(([phase, value]) => ({ phase, aggregator: true, entity: add(`sensor.preview_phase_${phase.toLowerCase()}`, value) })),
+          ...circuits.map(([phase, name, current_transformer, value, note], index) => ({
+            name, phase, current_transformer, note, active: false, entity: add(`sensor.preview_circuit_${index + 1}`, value),
+          })),
         ];
       }
       const card = document.createElement('current-monitor-card');
