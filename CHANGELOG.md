@@ -9,7 +9,7 @@
 - A phase tile says how many circuits it opens, in place of the info icon in its corner.
 - With three columns the tiles stand in the shared grid: one or two left over share the last row in halves. Other column counts work as before, but a narrow card now wraps before a tile gets too small to read (92px, was 44px).
 - A card with a title has the shared header with a disc, red while a shown reading is above the alert limit.
-- Needs `@bitosome/ha-card-ui` 2.0.0.
+- Uses `@bitosome/ha-card-ui` 2.0.0.
 
 ## 0.9.0 — 2026-12-30
 
