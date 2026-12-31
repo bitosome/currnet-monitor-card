@@ -102,9 +102,9 @@ The same configuration is available in [`example.yaml`](./example.yaml).
 | `tiles` | array | three empty named tiles in the card picker | Ordered list of tile configurations. Maximum 48. |
 | `tiles[].entity` | string | empty | Sensor entity whose numeric state is displayed. |
 | `tiles[].name` | string | empty | Optional display name. If left empty, no name is shown (the entity name is still used for accessibility). |
-| `tiles[].phase` | `L1` \| `L2` \| `L3` | empty | Optional phase, shown in the disc on the left of the tile. Chosen from a dropdown in the editor and colour-coded: L1 brown, L2 black, L3 grey. A text of more than three characters stands before the name instead. |
+| `tiles[].phase` | `L1` \| `L2` \| `L3` | empty | Optional phase, shown in the disc on the left of the tile. Chosen from a dropdown in the editor and colour-coded: L1 brown, L2 black, L3 grey. A text of more than three characters stands before the name instead, and so does the phase of a tile that is unavailable. |
 | `tiles[].current_transformer` | string | empty | Optional current transformer, shown after the name (e.g. `CT1`). A bare number such as `10` is shown as `CT 10`. |
-| `tiles[].note` | string | empty | Optional note, the tile's second line, e.g. devices connected to this circuit breaker. Supports multiple lines (new lines); the tile shows at most two. Click/tap the note to open a modal with the full text, the phase and the transformer. |
+| `tiles[].note` | string | empty | Optional note, the tile's last line, e.g. devices connected to this circuit breaker. Supports multiple lines (new lines); the tile shows at most two. Click/tap the note to open it in full, under the name and transformer of its tile and with its phase. |
 | `tiles[].aggregator` | boolean | `false` | When enabled (checkbox in the editor), tapping the tile opens a modal listing every tile that shares the same `phase` (reusing the same tile rendering), and the tile says how many there are. Handy as a per-phase summary tile. |
 | `tiles[].active` | boolean | `true` | When set to `false` (uncheck **Active** in the editor), the tile is **hidden from the main grid** and only appears inside the aggregator modal for its phase. |
 | `tiles[].unit` | string | entity unit | Optional per-tile display-unit override. Recognized current units are converted. |

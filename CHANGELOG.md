@@ -4,7 +4,8 @@
 
 - Every circuit is the family's tile, about 65px high (90px with a note) instead of a square: the phase is the disc on the left in its conductor colour, and the name, the value and the level bar stand beside it. A tile without a phase has a current icon in its disc.
 - The four level segments lie in one bar under the value. Limits, colours and the red glow above the alert limit are unchanged.
-- The current transformer follows the name (`25 · CT 10`) instead of a badge in the corner, and the note is the second line of its tile instead of a strip under it. The note still opens in full with a tap.
+- The current transformer follows the name (`25 · CT 10`) instead of a badge in the corner, and the note is the last line of its tile instead of a strip under it. A tap still opens the note in full, now on a tile face and titled like its tile (`25 · CT 10`).
+- A tile without a reading has the family's red alert disc and `Unavailable`; its phase then stands before the name.
 - A phase tile says how many circuits it opens, in place of the info icon in its corner.
 - With three columns the tiles stand in the shared grid: one or two left over share the last row in halves. Other column counts work as before, but a narrow card now wraps before a tile gets too small to read (92px, was 44px).
 - A card with a title has the shared header with a disc, red while a shown reading is above the alert limit.
