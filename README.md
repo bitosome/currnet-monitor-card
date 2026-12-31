@@ -27,14 +27,14 @@ The card mirrors a physical four-segment current meter while using the shared `b
 ### HACS custom repository
 
 1. Open HACS.
-2. Add `https://github.com/bitosome/current-monitor-card` as a **Dashboard** custom repository.
+2. Add `https://github.com/bitosome/currnet-monitor-card` as a **Dashboard** custom repository.
 3. Install **Current Monitor Card**.
 4. Refresh the browser cache.
 
 The HACS resource URL is:
 
 ```text
-/hacsfiles/current-monitor-card/current-monitor-card.js
+/hacsfiles/currnet-monitor-card/current-monitor-card.js
 ```
 
 ### Manual
