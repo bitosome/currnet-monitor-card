@@ -2,7 +2,7 @@ import { LitElement, TemplateResult, html, nothing } from 'lit';
 import { currentMonitorStyles } from './styles/card';
 import { repeat } from 'lit/directives/repeat.js';
 import { designTokens } from './shared/design-tokens';
-import { familyStyles, dialogStyles, componentStyles, headerStyles, FamilyFlowController, renderFamilyDialog, stateChip, notice, showEntityMoreInfo, buildGlow, tileGlow, glowStyles, tileStyles, deviceTile, formatHassNumber, UNAVAILABLE_TEXT } from '@bitosome/ha-card-ui';
+import { familyStyles, dialogStyles, componentStyles, headerStyles, FamilyFlowController, renderFamilyDialog, notice, showEntityMoreInfo, buildGlow, tileGlow, glowStyles, tileStyles, deviceTile, formatHassNumber, UNAVAILABLE_TEXT } from '@bitosome/ha-card-ui';
 import {
   CARD_TYPE,
   CARD_VERSION,
@@ -41,9 +41,17 @@ function levelClass(level: MeterLevel): string {
   return ['neutral', 'green', 'yellow', 'orange', 'red'][level] || 'neutral';
 }
 
-/** IEC conductor colour hook shared by tile badges and the note dialog chip. */
-function phaseModifier(phase: string): string {
-  return /^l[123]$/i.test(phase) ? `phase-${phase.toLowerCase()}` : '';
+/** A disc has room for "L1". A longer phase stands before the name. */
+const fitsDisc = (phase: string) => phase !== '' && phase.length <= 3;
+
+/** The phase as the disc of a tile or of its note, in its IEC conductor colour. */
+function phaseDisc(phase: string, ariaLabel?: string): TemplateResult {
+  const color = /^l[123]$/i.test(phase) ? `phase-${phase.toLowerCase()}` : '';
+  return html`<span
+    class="family-device-disc phase ${color}"
+    role=${ariaLabel ? 'img' : nothing}
+    aria-label=${ariaLabel || nothing}
+  >${phase}</span>`;
 }
 
 /** A bare number does not say what it counts. */
@@ -232,9 +240,9 @@ export class CurrentMonitorCard extends LitElement {
       : UNAVAILABLE_TEXT;
     const ariaMeta = [phase, currentTransformer, note].filter(Boolean).join(' · ');
     const ariaLabel = ariaMeta ? `${name} (${ariaMeta}): ${ariaValue}` : `${name}: ${ariaValue}`;
-    // The disc has room for "L1", and says instead that a reading is missing. The phase then stands
-    // before the name, like a longer text; the page of a phase has it in its title.
-    const phaseInDisc = available && phase !== '' && phase.length <= 3;
+    // The disc says instead that a reading is missing. The phase then stands before the name, like a
+    // longer text; the page of a phase has it in its title.
+    const phaseInDisc = available && fitsDisc(phase);
     const label = [
       phaseInDisc || inModal ? '' : phase,
       displayName,
@@ -268,9 +276,7 @@ export class CurrentMonitorCard extends LitElement {
             ${deviceTile({
               name: label,
               icon: CURRENT_ICON,
-              disc: phaseInDisc
-                ? html`<span class="family-device-disc phase ${phaseModifier(phase)}">${phase}</span>`
-                : undefined,
+              disc: phaseInDisc ? phaseDisc(phase) : undefined,
               value: available ? display : '',
               unit,
               on: reading.alert,
@@ -313,14 +319,15 @@ export class CurrentMonitorCard extends LitElement {
     if (this._flow.current === 'note' && this._noteModal) {
       const modal = this._noteModal;
       const transformer = modal.ct ? transformerLabel(modal.ct) : '';
+      const phaseInDisc = fitsDisc(modal.phase);
       return renderFamilyDialog(this._flow, {
         // The words of the tile that opened it; what the title says is not repeated under it.
-        title: [modal.title, transformer].filter(Boolean).join(' · ') || 'Circuit note',
+        title: [phaseInDisc ? '' : modal.phase, modal.title, transformer].filter(Boolean).join(' · ') || 'Circuit note',
         className: 'note-panel',
-        content: html`<div class="family-surface family-group">
-          ${modal.phase
-            ? html`<div class="note-badges">${stateChip({ label: modal.phase, ariaLabel: `Phase ${modal.phase}`, className: phaseModifier(modal.phase) })}</div>`
-            : nothing}
+        content: html`<div class="family-surface family-group note">
+          ${phaseInDisc
+            ? phaseDisc(modal.phase, `Phase ${modal.phase}`)
+            : html`<span class="family-device-disc"><ha-icon .icon=${CURRENT_ICON} aria-hidden="true"></ha-icon></span>`}
           <div class="note-body">${modal.note}</div>
         </div>`,
       });

@@ -60,8 +60,6 @@ export const currentMonitorStyles = css`
     /* Room for two buttons, the reading above and the note below it. */
     .face:has(.note-trigger) { grid-template-rows: auto 1fr; min-height: 88px; }
     .tile { grid-row: 1 / -1; }
-    /* No readings at the end of the tile: the bar reaches as far as the disc's inset. */
-    .tile .family-device-layout { grid-template-columns: auto minmax(0, 1fr); }
 
     .tile,
     .note-trigger {
@@ -174,7 +172,7 @@ export const currentMonitorStyles = css`
       .family-device-tile { --family-device-value-size: 16px; }
     }
 
-    /* IEC conductor colours: a domain choice shared by the tile discs and the note's chip. */
+    /* IEC conductor colours: a domain choice shared by the tile discs and the page of a note. */
     .phase-l1 {
       --cmc-phase: #795548;
       --cmc-phase-edge: #5d4037;
@@ -190,21 +188,22 @@ export const currentMonitorStyles = css`
       --cmc-phase-edge: #757575;
       --cmc-phase-text: #212121;
     }
-    .family-device-disc:is(.phase-l1, .phase-l2, .phase-l3),
-    .family-chip:is(.phase-l1, .phase-l2, .phase-l3) {
+    .family-device-disc:is(.phase-l1, .phase-l2, .phase-l3) {
       box-sizing: border-box;
       border: 1px solid var(--cmc-phase-edge);
       background: var(--cmc-phase);
       color: var(--cmc-phase-text);
     }
 
-    .note-badges {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
+    /* The note beside its disc, as in a row. A long one starts level with it. */
+    .family-group.note {
+      grid-template-columns: auto minmax(0, 1fr);
+      column-gap: 12px;
     }
 
     .note-body {
+      display: grid;
+      align-items: center;
       color: var(--primary-text-color);
       font-size: 14px;
       line-height: 1.5;
