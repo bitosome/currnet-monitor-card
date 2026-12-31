@@ -1,6 +1,6 @@
 {
   "name": "current-monitor-card",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "A configurable multi-sensor current monitor card for Home Assistant",
   "keywords": [
     "home-assistant",

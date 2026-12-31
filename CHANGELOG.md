@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.10.0 — 2026-12-31
+
+- Every circuit is the family's tile, about 65px high (90px with a note) instead of a square: the phase is the disc on the left in its conductor colour, and the name, the value and the level bar stand beside it. A tile without a phase has a current icon in its disc.
+- The four level segments lie in one bar under the value. Limits, colours and the red glow above the alert limit are unchanged.
+- The current transformer follows the name (`25 · CT 10`) instead of a badge in the corner, and the note is the second line of its tile instead of a strip under it. The note still opens in full with a tap.
+- A phase tile says how many circuits it opens, in place of the info icon in its corner.
+- With three columns the tiles stand in the shared grid: one or two left over share the last row in halves. Other column counts work as before, but a narrow card now wraps before a tile gets too small to read (92px, was 44px).
+- A card with a title has the shared header with a disc, red while a shown reading is above the alert limit.
+- Needs `@bitosome/ha-card-ui` 2.0.0.
+
 ## 0.9.0 — 2026-12-30
 
 - Space Hub look: flat, opaque tiles with 16px corners and 8px gaps, without borders or a tinted gradient. The level stays in the reading and the meter; an alert is the red glow, the brighter tile and the red reading.
