@@ -62,110 +62,119 @@ export const currentMonitorStyles = css`
       min-width: 0;
     }
 
-    .tile {
-      --cmc-level-color: var(--primary-text-color);
+    /* One face for the reading and its note, which are two buttons. */
+    .face {
       position: relative;
       z-index: 1;
       display: grid;
-      place-items: center;
+      grid-template-rows: auto 1fr;
+      box-sizing: border-box;
+      width: 100%;
+      height: 100%;
+      min-width: 0;
+      border-radius: var(--tile-border-radius);
+      background: var(--tile-face);
+      overflow: hidden;
+      container-type: inline-size;
+      transition: background-color 0.16s ease;
+    }
+    /* The red glow under the tile, the brighter face and the red reading carry the alert. */
+    .face.on {
+      --cmc-muted: var(--family-muted-active);
+      background: var(--tile-face-active);
+      outline: 1px solid transparent;
+      outline-offset: -1px;
+    }
+
+    .tile,
+    .note-trigger {
       width: 100%;
       min-width: 0;
-      aspect-ratio: 1;
       margin: 0;
-      padding: var(--tile-padding);
-      overflow: hidden;
       border: 0;
-      border-radius: var(--tile-border-radius);
+      border-radius: inherit;
       appearance: none;
-      background: var(--tile-face);
-      box-shadow: var(--tile-shadow-default);
-      color: var(--cmc-level-color);
+      background: transparent;
       font: inherit;
       cursor: pointer;
-      container-type: inline-size;
-      transition: transform 0.12s ease, background-color 0.16s ease;
+      touch-action: manipulation;
       -webkit-tap-highlight-color: transparent;
     }
-
-    .tile.level-green { --cmc-level-color: var(--family-success); }
-    .tile.level-yellow { --cmc-level-color: var(--family-caution); }
-    .tile.level-orange { --cmc-level-color: var(--family-warning); }
-    .tile.level-red { --cmc-level-color: var(--family-error); }
-
-    .tile.unavailable {
-      --cmc-level-color: var(--disabled-text-color, var(--secondary-text-color));
-      cursor: default;
-    }
-
-    @media (hover: hover) {
-      .tile:hover {
-        transform: translateY(-1px);
-        box-shadow: var(--tile-shadow-hover);
-      }
-    }
-
-    .tile:focus {
-      outline: none;
-    }
-
-    .tile:focus-visible {
+    /* The face clips what is outside it, so both rings are inside, clear of the lamps. Two classes
+     * and the child selector: a dialog has a rule of its own for its buttons. */
+    .face > .tile:focus-visible {
       outline: 2px solid var(--primary-color);
-      outline-offset: 2px;
+      outline-offset: -2px;
+    }
+    .face > .note-trigger:focus-visible { outline: none; }
+    .note-trigger:focus-visible::after {
+      content: '';
+      position: absolute;
+      inset: 8px 0 0;
+      border-radius: inherit;
+      outline: 2px solid var(--primary-color);
+      outline-offset: -2px;
     }
 
-    .reading-center {
-      position: absolute;
-      inset: 0;
-      z-index: 1;
+    .tile {
       display: grid;
-      place-items: center;
-      padding: 0 6%;
-      pointer-events: none;
+      align-content: start;
+      gap: 6px;
+      min-height: 44px;
+      padding: var(--tile-padding) var(--tile-padding) 10px;
+      color: var(--primary-text-color);
+      container-type: inline-size;
     }
+    .tile:last-child { grid-row: 1 / -1; }
+    .tile.unavailable { cursor: default; }
 
-    .tile-meta {
-      position: absolute;
-      inset: 0;
-      z-index: 2;
-      pointer-events: none;
-    }
-
-    .meta-header {
-      position: absolute;
-      top: var(--tile-padding);
-      left: var(--tile-padding);
-      right: var(--tile-padding);
-      display: grid;
-      gap: 2px;
-      justify-items: center;
-    }
-
-    .meta-badges {
+    .tile-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: var(--small-gap);
-      width: 100%;
+      gap: 4px;
+      min-width: 0;
+      min-height: 18px;
     }
 
-    .meta-badge {
-      max-width: 48%;
+    .meta-phase {
+      flex: none;
+      max-width: 100%;
       overflow: hidden;
-      padding: 1px 5px;
-      border: 1px solid color-mix(in srgb, var(--cmc-level-color) 30%, transparent);
+      box-sizing: border-box;
+      padding: 0 6px;
+      border: 1px solid transparent;
       border-radius: 999px;
-      background: color-mix(in srgb, var(--cmc-level-color) 14%, transparent);
-      color: var(--cmc-level-color);
-      font-size: clamp(8px, 8cqw, 11px);
+      background: color-mix(in srgb, var(--primary-text-color) 12%, transparent);
+      font-size: 11px;
       font-weight: 600;
-      line-height: 1.35;
+      line-height: calc(16 / 11);
       text-overflow: ellipsis;
       white-space: nowrap;
     }
 
-    .meta-badges:has(.meta-ct:only-child) {
-      justify-content: flex-end;
+    .meta-ct {
+      flex: 0 1 auto;
+      min-width: 0;
+      margin-inline-start: auto;
+      overflow: hidden;
+      color: var(--cmc-muted, var(--secondary-text-color));
+      font-size: 12px;
+      line-height: 18px;
+      font-variant-numeric: tabular-nums;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
+
+    .agg-indicator {
+      display: flex;
+      flex: none;
+      margin-inline-start: auto;
+      color: var(--cmc-muted, var(--secondary-text-color));
+      line-height: 1;
+    }
+    .meta-ct + .agg-indicator { margin-inline-start: 0; }
+    .agg-indicator ha-icon { display: block; width: 16px; height: 16px; --mdc-icon-size: 16px; }
 
     /* IEC conductor colours: a domain choice shared by tile badges and note chips. */
     .meta-phase.phase-l1,
@@ -196,72 +205,133 @@ export const currentMonitorStyles = css`
       border-style: solid;
     }
 
-    .meta-name {
-      display: block;
-      max-width: 100%;
-      overflow: hidden;
-      color: var(--secondary-text-color);
-      font-size: clamp(10px, 9cqw, 14px);
-      font-weight: 600;
-      line-height: 1.1;
+    /* As wide as the tile, so the meter keeps its place at the edge. */
+    .tile-main {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      align-items: center;
+      margin-inline: calc(-1 * var(--tile-padding));
+      min-height: clamp(28px, 40cqw, 56px);
+    }
+
+    /* The text is centred on the tile, above its note. A long one also takes the space that is free
+     * on the side without the meter. */
+    .tile-text {
+      --beside-meter: calc(clamp(5px, 7cqw, 11px) + 4px);
+      --text-width: calc(100% + var(--beside-meter));
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: safe center;
+      gap: 1px;
+      min-width: 0;
+      padding-inline: calc(var(--tile-padding) + var(--beside-meter));
       text-align: center;
+    }
+
+    /* One line, so the meters and readings of a row stay level. */
+    .meta-name {
+      width: max-content;
+      max-width: var(--text-width);
+      overflow: hidden;
+      color: var(--cmc-muted, var(--secondary-text-color));
+      font-size: clamp(10px, 15cqw, 12px);
+      font-weight: 400;
+      line-height: 1.25;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
 
+    .reading-anchor {
+      --reading-size: clamp(16px, 22cqw, 32px);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: center;
+      gap: 0 3px;
+      width: max-content;
+      max-width: var(--text-width);
+      line-height: 1.15;
+    }
+    /* As high as a number, so the tile stays level with its row. */
+    .reading-anchor:has(.family-unavailable) { align-items: center; min-height: calc(1.15 * var(--reading-size)); }
+
+    .reading {
+      display: inline-block;
+      max-width: 100%;
+      overflow: hidden;
+      /* A long number gets smaller, on a line of the same height, so that its unit stays beside it. */
+      font-size: min(var(--reading-size), max(9px, calc((93cqw - 7px - min(36px, 9px * var(--unit-length, 1))) / (0.58 * var(--length, 1)))));
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      line-height: calc(1.15 * var(--reading-size));
+      letter-spacing: -0.02em;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .tile.alert .reading { color: color-mix(in srgb, var(--family-error) 40%, var(--primary-text-color)); }
+
+    .unit {
+      flex: 0 0 auto;
+      max-width: 5ch;
+      overflow: hidden;
+      color: var(--cmc-muted, var(--secondary-text-color));
+      font-size: 12px;
+      font-weight: 400;
+      line-height: inherit;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* The word replaces the number, so it is sized to fit the tile instead. */
+    .reading.family-unavailable {
+      color: var(--family-unavailable);
+      font-size: clamp(8px, 12cqw, 16px);
+      font-weight: 400;
+      letter-spacing: 0;
+    }
+
+    /* It begins in the free space under the reading, to be 44px high without leaving a gap. */
     .note-trigger {
       position: relative;
       z-index: 1;
-      display: block;
-      width: 100%;
+      display: grid;
+      align-content: start;
       min-height: 44px;
-      margin-top: 4px;
-      padding: 6px;
-      border: 0;
-      border-radius: var(--tile-border-radius);
-      background: var(--family-tile);
-      color: var(--secondary-text-color);
-      font: inherit;
+      margin-top: -10px;
+      padding: 12px var(--tile-padding) 10px;
+      color: var(--cmc-muted, var(--secondary-text-color));
       font-family: var(--family-font);
-      font-size: 11px;
-      font-weight: 500;
-      line-height: 1.4;
-      overflow-wrap: anywhere;
+      font-size: 12px;
+      line-height: 16px;
       text-align: center;
-      cursor: pointer;
-      touch-action: manipulation;
     }
-    .note-trigger span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-    .note-trigger:focus-visible { outline: 3px solid var(--primary-color); outline-offset: 2px; }
+    .note-trigger span {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+      /* Chromium draws the end of an ellipsis just outside a centred line. */
+      margin-inline: -4px;
+      padding-inline: 4px;
+    }
+
+    .family-group.note { gap: 10px; }
 
     .note-badges {
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
-      margin-bottom: 8px;
     }
 
     .note-body {
       color: var(--primary-text-color);
-      font-size: 15px;
-      font-weight: 500;
-      line-height: 1.45;
+      font-size: 14px;
+      line-height: 1.5;
       white-space: pre-wrap;
       overflow-wrap: anywhere;
     }
-
-    .agg-indicator {
-      position: absolute;
-      right: var(--small-gap);
-      bottom: var(--small-gap);
-      z-index: 3;
-      color: var(--secondary-text-color);
-      font-size: clamp(9px, 10cqw, 13px);
-      line-height: 1;
-      pointer-events: none;
-    }
-
-    .agg-indicator ha-icon { display: block; width: 16px; height: 16px; --mdc-icon-size: 16px; }
 
     .agg-panel { --family-dialog-width: 720px; }
 
@@ -270,42 +340,8 @@ export const currentMonitorStyles = css`
       isolation: isolate;
     }
 
-    .reading-anchor {
-      display: inline-flex;
-      align-items: baseline;
-      justify-content: center;
-      gap: 2px;
-      max-width: 100%;
-      line-height: 1;
-    }
-
-    .reading {
-      display: inline-block;
-      max-width: 100%;
-      overflow: hidden;
-      color: color-mix(in srgb, var(--cmc-level-color) 45%, var(--primary-text-color));
-      font-size: clamp(16px, 22cqw, 35px);
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-      line-height: 1;
-      letter-spacing: -0.02em;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .unit {
-      flex: 0 0 auto;
-      max-width: 5ch;
-      overflow: hidden;
-      color: var(--secondary-text-color);
-      font-size: 10px;
-      font-weight: 500;
-      line-height: 1;
-      letter-spacing: 0;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
+    /* The meter copies the owner's physical monitor: four lamps in a column, red at the top. Its
+     * place at the edge, size, colours, light and levels stay as they are. */
     .meter {
       position: absolute;
       left: var(--tile-padding);
@@ -341,24 +377,12 @@ export const currentMonitorStyles = css`
       opacity: 1;
     }
 
-    .tile.alert {
-      /* The red glow under the tile and the red reading carry the alert. */
-      background: var(--tile-face-active);
+    /* The width of a face, or of a tile without its padding. */
+    @container (max-width: 80px) {
+      .note-trigger { padding-inline: 4px; font-size: 10px; }
     }
-
-    .tile.alert .meta-name,
-    .tile.alert .unit { color: var(--family-muted-active); }
-
-    .tile.alert .reading {
-      color: color-mix(in srgb, var(--family-error) 40%, var(--primary-text-color));
-    }
-
-    /* The word replaces the number, so it is sized to fit the tile instead. */
-    .reading.family-unavailable {
-      color: var(--family-unavailable);
-      font-size: clamp(8px, 13cqw, 16px);
-      font-weight: 500;
-      letter-spacing: 0;
+    @container (max-width: 71px) {
+      .ct-prefix { display: none; }
     }
 
     @container (max-width: 64px) {
@@ -368,48 +392,37 @@ export const currentMonitorStyles = css`
         height: clamp(12px, 55cqw, 28px);
       }
 
-      .meta-header {
-        top: var(--small-gap);
-        left: var(--small-gap);
-        right: var(--small-gap);
-        gap: 1px;
+      .tile-head {
+        gap: 2px;
+        min-height: 14px;
+        margin-inline: -4px;
       }
-
-      .meta-badge {
+      .meta-phase {
         padding: 0 3px;
-        font-size: clamp(6px, 11cqw, 11px);
+        font-size: 9px;
+        line-height: calc(12 / 9);
       }
+      .meta-ct { font-size: 9px; line-height: 14px; }
+      .agg-indicator ha-icon { width: 12px; height: 12px; --mdc-icon-size: 12px; }
 
-      .meta-name {
-        font-size: clamp(7px, 15cqw, 12px);
+      .tile-main { min-height: clamp(12px, 55cqw, 28px); }
+      .tile-text {
+        --text-width: 100%;
+        padding: 0 var(--small-gap) 0 calc(2 * var(--small-gap) + clamp(2px, 8cqw, 5px));
       }
-
-      .reading {
-        font-size: clamp(9px, 24cqw, 16px);
-      }
-
-      .reading.family-unavailable {
-        font-size: clamp(7px, 14cqw, 12px);
-      }
-
-
+      .reading-anchor { --reading-size: clamp(9px, 24cqw, 16px); column-gap: 1px; }
+      .unit { font-size: 9px; }
+      .reading.family-unavailable { font-size: clamp(7px, 14cqw, 12px); }
     }
 
     @container (max-width: 34px) {
       .meter {
         gap: 0;
       }
-
-      .meta-name {
-        font-size: clamp(6px, 16cqw, 9px);
-      }
-
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .tile,
-      .tile.alert,
-      .tile.alert .reading,
+      .face,
       .glow-under.alert,
       .segment-alert {
         animation: none;

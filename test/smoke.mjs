@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
 
 const win = new Window({ url: 'http://localhost/' });
@@ -91,11 +92,63 @@ check('entity unit is displayed', cardRoot?.querySelector('[data-index="2"] .uni
 check('exact 4 A stays at level one', cardRoot?.querySelector('[data-index="11"]')?.getAttribute('data-meter-level') === '1');
 check('exact 8 A stays at level two', cardRoot?.querySelector('[data-index="12"]')?.getAttribute('data-meter-level') === '2');
 check('exact 12 A stays at level three', cardRoot?.querySelector('[data-index="13"]')?.getAttribute('data-meter-level') === '3');
-check('dense card size accounts for rows', card.getCardSize() === 4);
+check('dense card size accounts for rows', card.getCardSize() === 7);
 
 const singleColumnCard = document.createElement('current-monitor-card');
 singleColumnCard.setConfig({ columns: 1, tiles: tiles.slice(0, 2) });
-check('single-column card size accounts for square tiles', singleColumnCard.getCardSize() === 16);
+check('single-column card size accounts for its rows', singleColumnCard.getCardSize() === 4);
+singleColumnCard.setConfig({ columns: 1, tiles: tiles.slice(0, 2).map((tile) => ({ ...tile, note: 'Sockets' })) });
+check('card size accounts for notes', singleColumnCard.getCardSize() === 6);
+
+// The meter copies the owner's physical monitor. Its look and its levels are not part of a redesign.
+const plain = (text) => text.replace(/\/\*[^]*?\*\//g, '').replace(/\s+/g, ' ').trim();
+const meterStyles = readFileSync(new URL('./meter.css', import.meta.url), 'utf8');
+const rules = (text, scope = '') => {
+  const list = [];
+  for (let start = 0, open; (open = text.indexOf('{', start)) > 0;) {
+    let end = open + 1;
+    for (let depth = 1; depth; end += 1) depth += { '{': 1, '}': -1 }[text[end]] || 0;
+    const head = text.slice(start, open).trim();
+    const body = text.slice(open + 1, end - 1).trim();
+    list.push(...(head.startsWith('@') ? rules(body, `${head} `) : [`${scope}${head} { ${body} }`]));
+    start = end;
+  }
+  return list;
+};
+const meterRules = (text) => rules(plain(text)).filter((rule) => /\.(meter|segment)(?![\w-])/.test(rule)).join('\n');
+const cardStyles = Card.elementStyles.map((style) => style.cssText || '').join('\n');
+check('the meter is drawn as on the physical monitor, with no other rule for it', meterRules(cardStyles) === meterRules(meterStyles));
+check('the meter keeps its dark lamps and its place at the edge of the tile',
+  plain(cardStyles).includes('--cmc-inactive-segment: var(--disabled-text-color, var(--secondary-text-color));')
+    && [
+      ['.tile-main {', 'margin-inline: calc(-1 * var(--tile-padding));'],
+      ['.tile-main {', 'position: relative;'],
+      ['.tile {', 'container-type: inline-size;'],
+      ['.tile {', 'padding: var(--tile-padding) var(--tile-padding) 10px;'],
+    ].every(([start, text]) => rules(plain(cardStyles)).some((rule) => rule.startsWith(start) && rule.includes(text))));
+const meterCard = document.createElement('current-monitor-card');
+const meterLevels = [
+  ['unavailable', 0], [-0.1, 0], [0, 1], [4, 1], [4.01, 2], [8, 2], [8.01, 3], [12, 3], [12.01, 4], [16, 4], [16.01, 4],
+];
+meterCard.setConfig({
+  limits: { green: 4, yellow: 8, orange: 12, alert: 16 },
+  tiles: meterLevels.map((_, index) => ({ entity: `sensor.meter_${index}`, phase: 'L1', note: index % 2 ? 'Sockets' : '' })),
+});
+meterCard.hass = { states: Object.fromEntries(meterLevels.map(([state], index) => [
+  `sensor.meter_${index}`, { state: String(state), attributes: { unit_of_measurement: 'A' } },
+])) };
+document.body.append(meterCard);
+await wait();
+const meters = [...meterCard.shadowRoot.querySelectorAll('.tile')].map((tile) => [...tile.querySelectorAll('.meter > .segment')]);
+check('every tile has the four lamps in a column, red at the top and green at the bottom',
+  meters.length === meterLevels.length && meters.every((lamps) =>
+    lamps.map((lamp) => ['red', 'orange', 'yellow', 'green'].find((color) => lamp.classList.contains(color))).join() === 'red,orange,yellow,green'));
+check('the lamps light up from the bottom at the configured limits',
+  meters.every((lamps, index) => lamps.map((lamp) => Number(lamp.classList.contains('active'))).join('')
+    === '1'.repeat(meterLevels[index][1]).padStart(4, '0')));
+check('only a value above the alert limit has the alert face',
+  [...meterCard.shadowRoot.querySelectorAll('.face')].map((face) => Number(face.classList.contains('on'))).join('') === '00000000001');
+meterCard.remove();
 
 const moreInfoEntities = [];
 card.addEventListener('hass-more-info', (event) => {
@@ -266,6 +319,8 @@ await wait();
 check('a phase note replaces the top layer instead of stacking competing dialogs',
   modalRoot.querySelectorAll('dialog').length === 1 && modalRoot.querySelector('dialog')?.open &&
   modalRoot.querySelector('.note-body')?.textContent.includes('Kitchen circuit documentation'));
+check('a named circuit gives its note page its name',
+  modalRoot.querySelector('dialog')?.getAttribute('aria-label') === 'Kitchen');
 check('the note phase chip keeps its IEC conductor colour hook',
   modalRoot.querySelector('.note-badges .family-chip')?.classList.contains('phase-l1'));
 modalRoot.querySelector('[aria-label="Back"]').click();
@@ -328,6 +383,43 @@ check('a direct note has dialog semantics without pretending to be a configurati
 touchRoot.querySelector('dialog .family-dialog-header [title="Close"]').click(); await wait();
 check('a non-focusing touch note launch restores its actual opener', touchRoot.activeElement === touchNote);
 touchCard.remove(); unrelated.remove();
+
+const breakerCard = document.createElement('current-monitor-card');
+breakerCard.setConfig({ tiles: [
+  { entity: 'sensor.first', name: '💡14', phase: 'L1', current_transformer: '7', note: 'Terrace\n\n WC2 \nSauna' },
+  { entity: 'sensor.first', name: '15', current_transformer: 'CT1', note: 'Bath' },
+  { entity: 'sensor.first', name: '16', current_transformer: '≈' },
+] });
+breakerCard.hass = { states: editor.hass.states };
+document.body.append(breakerCard); await wait();
+const breakerRoot = breakerCard.shadowRoot;
+const words = (element) => element?.textContent.replace(/\s+/g, ' ').trim();
+check('a bare transformer number says what it is, and other text stays as configured',
+  [...breakerRoot.querySelectorAll('.meta-ct')].map(words).join('|') === 'CT 7|CT1|≈');
+check('the lines of a note are a list on its tile',
+  words(breakerRoot.querySelector('.note-trigger')) === 'Terrace, WC2, Sauna');
+check('a reading and its note share one face as two separate buttons',
+  [...breakerRoot.querySelectorAll('.face')].map((face) => [...face.children].map((child) => child.className.split(' ')[0]).join('+')).join('|')
+    === 'tile+note-trigger|tile+note-trigger|tile');
+breakerRoot.querySelectorAll('.note-trigger')[0].click(); await wait();
+check('a circuit with only a number has a readable note title, and the note keeps its lines',
+  breakerRoot.querySelector('dialog')?.getAttribute('aria-label') === 'Circuit 💡14'
+    && breakerRoot.querySelector('.note-body')?.textContent === 'Terrace\n\n WC2 \nSauna');
+check('the note page shows the phase and the transformer once each',
+  [...breakerRoot.querySelectorAll('.note-badges .family-chip-text')].map(words).join('|') === 'L1|CT 7');
+breakerCard.setConfig({ columns: 3, tiles: [
+  { entity: 'sensor.first', phase: 'L1' }, { entity: 'sensor.first', name: 'Sauna' }, { entity: 'sensor.first', note: 'Hood,\nLED;\n- Hob\nOven' },
+  { entity: 'sensor.first', unit: 'mA' },
+] });
+await wait();
+check('the tiles of a row have the same lines, and a row without badges or names has none',
+  [...breakerRoot.querySelectorAll('.tiles:not(dialog *) .tile')].map((tile) => `${tile.querySelectorAll('.tile-head').length}${tile.querySelectorAll('.meta-name').length}`).join() === '11,11,11,00');
+check('a note keeps the punctuation of its own lines',
+  words(breakerRoot.querySelector('.note-trigger')) === 'Hood, LED; Hob, Oven');
+check('a long reading makes room for its unit',
+  [...breakerRoot.querySelectorAll('.tiles:not(dialog *) .reading-anchor')].every((anchor) =>
+    anchor.getAttribute('style') === `--length:${words(anchor.querySelector('.reading')).length};--unit-length:${words(anchor.querySelector('.unit')).length}`));
+breakerCard.remove();
 
 const failed = checks.filter(([, passed]) => !passed);
 console.log(failed.length ? `\n${failed.length} SMOKE TEST(S) FAILED` : '\nSMOKE TEST OK');

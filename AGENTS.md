@@ -2,6 +2,8 @@
 
 Current Monitor card for per-phase and per-circuit currents. **The `currnet` typo in the directory and remote is real.** The package, file and HACS name are spelled `current-monitor-card`.
 
+**Do not change the meter** (owner, 2027-01-01). The column of four lamps (red, orange, yellow, green from the top) and its levels copy the owner's physical monitor ([esphome-current-monitor](../esphome-current-monitor)). Its CSS, markup, place at the left edge and `meterReading` stay as they are in any redesign; `test/meter.css` and the smoke test hold them. What stands around it may follow the family's look.
+
 <!-- workspace-pointer -->
 ## Shared workspace rules
 

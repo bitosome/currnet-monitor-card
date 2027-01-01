@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.12.0 — 2027-01-01
+
+The four level lamps are unchanged: their colours, light, size, place at the edge of the tile and limits copy the physical monitor. Only what stands around them is new.
+
+- The reading is in the text colour, as on the monitor's own display; the lamps carry the level. It turns red only above the alert limit. A long number gets smaller instead of running over the lamps, and keeps its unit.
+- The reading and its note share one tile. A tile is as high as its contents instead of square: a phone card with three columns is about a fifth lower. With six or more columns on a phone it can be a little higher, because its small texts are larger.
+- The phase badge is larger and stands above the lamps. The transformer is quiet text (`CT 10`) in the other corner instead of a badge in the colour of the level, and a phase tile has its info icon there.
+- The name is a small label above its value, and name, value and note are centred on the tile. With three columns on a phone these texts are 12px and the badge 11px; they were 8 to 11px.
+- The lines of a note are a list with commas on the tile. The page of a note stands in a group, and a circuit that only has a number is titled `Circuit 25`.
+- The card reports its new height to Home Assistant. The classes `level-…` of a tile are gone; its level is in `data-meter-level`.
+
 ## 0.11.0 — 2026-12-31
 
 - The design of 0.9.0 is back: square tiles with the phase and current transformer as badges in the corners, the four level lamps in a column on the left, the name above the value, and the note in a strip of its own under the tile. The phase tile has its info icon again, and a card title is plain text without a disc.
