@@ -62,16 +62,14 @@ export const currentMonitorStyles = css`
       min-width: 0;
     }
 
-    /* One face for the reading and its note, which are two buttons. */
+    /* A square with the reading and its note, which are two buttons. */
     .face {
       position: relative;
       z-index: 1;
-      display: grid;
-      grid-template-rows: auto 1fr;
       box-sizing: border-box;
       width: 100%;
-      height: 100%;
       min-width: 0;
+      aspect-ratio: 1;
       border-radius: var(--tile-border-radius);
       background: var(--tile-face);
       overflow: hidden;
@@ -88,6 +86,7 @@ export const currentMonitorStyles = css`
 
     .tile,
     .note-trigger {
+      position: absolute;
       width: 100%;
       min-width: 0;
       margin: 0;
@@ -110,22 +109,21 @@ export const currentMonitorStyles = css`
     .note-trigger:focus-visible::after {
       content: '';
       position: absolute;
-      inset: 8px 0 0;
+      inset: calc(var(--note-start) - 2px) 0 0;
       border-radius: inherit;
       outline: 2px solid var(--primary-color);
       outline-offset: -2px;
     }
 
     .tile {
+      inset: 0;
       display: grid;
       align-content: start;
-      gap: 6px;
-      min-height: 44px;
-      padding: var(--tile-padding) var(--tile-padding) 10px;
+      height: 100%;
+      padding: clamp(3px, calc(10cqw - 3px), var(--tile-padding)) var(--tile-padding) 0;
       color: var(--primary-text-color);
       container-type: inline-size;
     }
-    .tile:last-child { grid-row: 1 / -1; }
     .tile.unavailable { cursor: default; }
 
     .tile-head {
@@ -135,6 +133,9 @@ export const currentMonitorStyles = css`
       gap: 4px;
       min-width: 0;
       min-height: 18px;
+      /* A phone that enlarges texts must not push the badges into the name. */
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
     }
 
     .meta-phase {
@@ -205,75 +206,65 @@ export const currentMonitorStyles = css`
       border-style: solid;
     }
 
-    /* As wide as the tile, so the meter keeps its place at the edge. */
+    /* The whole tile: the meter stands in the middle of its left edge, and the number in the middle
+     * of the tile. Neither the unit, the name nor the note moves them. */
     .tile-main {
-      position: relative;
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      align-items: center;
-      margin-inline: calc(-1 * var(--tile-padding));
-      min-height: clamp(28px, 40cqw, 56px);
+      position: absolute;
+      inset: 0;
     }
 
-    /* The text is centred on the tile, above its note. A long one also takes the space that is free
-     * on the side without the meter. */
     .tile-text {
-      --beside-meter: calc(clamp(5px, 7cqw, 11px) + 4px);
-      --text-width: calc(100% + var(--beside-meter));
+      --beside-meter: calc(var(--tile-padding) + clamp(5px, 7cqw, 11px) + 4px);
       display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      justify-items: safe center;
-      gap: 1px;
-      min-width: 0;
-      padding-inline: calc(var(--tile-padding) + var(--beside-meter));
+      grid-template: minmax(0, 1fr) auto minmax(0, 1fr) / minmax(0, 1fr);
+      height: 100%;
       text-align: center;
     }
 
-    /* One line, so the meters and readings of a row stay level. */
+    /* A long name also takes the space that is free on the side without the meter. */
     .meta-name {
-      width: max-content;
-      max-width: var(--text-width);
+      grid-row: 1;
+      align-self: end;
+      justify-self: safe center;
+      max-width: calc(100% - var(--beside-meter) - var(--small-gap));
+      margin: 0 var(--beside-meter) -2px;
       overflow: hidden;
       color: var(--cmc-muted, var(--secondary-text-color));
-      font-size: clamp(10px, 15cqw, 12px);
+      font-size: clamp(8px, 15cqw, 12px);
       font-weight: 400;
-      line-height: 1.25;
+      line-height: 1.15;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
 
+    /* Two equal sides, so the number is centred without its unit. */
     .reading-anchor {
       --reading-size: clamp(16px, 22cqw, 32px);
-      display: flex;
-      flex-wrap: wrap;
+      --unit-space: calc(6px + min(36px, 10px * var(--unit-length, 1)));
+      grid-row: 2;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
       align-items: baseline;
-      justify-content: center;
-      gap: 0 3px;
-      width: max-content;
-      max-width: var(--text-width);
       line-height: 1.15;
     }
-    /* As high as a number, so the tile stays level with its row. */
-    .reading-anchor:has(.family-unavailable) { align-items: center; min-height: calc(1.15 * var(--reading-size)); }
 
     .reading {
-      display: inline-block;
-      max-width: 100%;
-      overflow: hidden;
-      /* A long number gets smaller, on a line of the same height, so that its unit stays beside it. */
-      font-size: min(var(--reading-size), max(9px, calc((93cqw - 7px - min(36px, 9px * var(--unit-length, 1))) / (0.58 * var(--length, 1)))));
+      grid-column: 2;
+      /* A long number gets smaller, on a line of the same height, to fit between the meter and its unit. */
+      font-size: min(var(--reading-size), max(7px, calc((100cqw + 2 * var(--tile-padding) - 2 * max(var(--beside-meter), var(--unit-space))) / (0.62 * var(--length, 1)))));
       font-weight: 600;
       font-variant-numeric: tabular-nums;
       line-height: calc(1.15 * var(--reading-size));
       letter-spacing: -0.02em;
-      text-overflow: ellipsis;
       white-space: nowrap;
     }
     .tile.alert .reading { color: color-mix(in srgb, var(--family-error) 40%, var(--primary-text-color)); }
 
     .unit {
-      flex: 0 0 auto;
+      grid-column: 3;
+      justify-self: start;
       max-width: 5ch;
+      margin-inline-start: 3px;
       overflow: hidden;
       color: var(--cmc-muted, var(--secondary-text-color));
       font-size: 12px;
@@ -291,19 +282,18 @@ export const currentMonitorStyles = css`
       letter-spacing: 0;
     }
 
-    /* It begins in the free space under the reading, to be 44px high without leaving a gap. */
+    /* The button begins right under the number, and its text under the meter. */
     .note-trigger {
-      position: relative;
+      --note-start: max(2px, calc(clamp(15.5px, calc(20cqw - 1.5px), 29.5px) - 8cqw));
+      inset: 58% 0 0;
       z-index: 1;
       display: grid;
       align-content: start;
-      min-height: 44px;
-      margin-top: -10px;
-      padding: 12px var(--tile-padding) 10px;
+      padding: var(--note-start) 6px 0;
       color: var(--cmc-muted, var(--secondary-text-color));
       font-family: var(--family-font);
-      font-size: 12px;
-      line-height: 16px;
+      font-size: clamp(9px, 11cqw, 12px);
+      line-height: 1.15;
       text-align: center;
     }
     .note-trigger span {
@@ -377,9 +367,21 @@ export const currentMonitorStyles = css`
       opacity: 1;
     }
 
-    /* The width of a face, or of a tile without its padding. */
+    /* The width of a face: a small one has room for one line of its note. */
     @container (max-width: 80px) {
-      .note-trigger { padding-inline: 4px; font-size: 10px; }
+      .note-trigger {
+        --note-start: calc(min(14px, 27.5cqw - 4px) - 8cqw + 1px);
+        padding-inline: var(--small-gap);
+      }
+      .note-trigger span { -webkit-line-clamp: 1; }
+    }
+
+    /* The width of a tile without its padding. */
+    @container (max-width: 80px) {
+      .tile-head { min-height: 15px; }
+      .meta-phase { padding: 0 5px; font-size: 10px; line-height: calc(13 / 10); }
+      .meta-ct { font-size: 11px; line-height: 15px; }
+      .agg-indicator ha-icon { width: 14px; height: 14px; --mdc-icon-size: 14px; }
     }
     @container (max-width: 71px) {
       .ct-prefix { display: none; }
@@ -405,20 +407,29 @@ export const currentMonitorStyles = css`
       .meta-ct { font-size: 9px; line-height: 14px; }
       .agg-indicator ha-icon { width: 12px; height: 12px; --mdc-icon-size: 12px; }
 
-      .tile-main { min-height: clamp(12px, 55cqw, 28px); }
-      .tile-text {
-        --text-width: 100%;
-        padding: 0 var(--small-gap) 0 calc(2 * var(--small-gap) + clamp(2px, 8cqw, 5px));
+      .tile-text { --beside-meter: calc(var(--small-gap) + clamp(2px, 8cqw, 5px) + 2px); }
+      .reading-anchor {
+        --reading-size: clamp(9px, 24cqw, 16px);
+        --unit-space: calc(2px + min(24px, 7.5px * var(--unit-length, 1)));
       }
-      .reading-anchor { --reading-size: clamp(9px, 24cqw, 16px); column-gap: 1px; }
-      .unit { font-size: 9px; }
+      .unit { margin-inline-start: 1px; font-size: 9px; }
       .reading.family-unavailable { font-size: clamp(7px, 14cqw, 12px); }
+    }
+
+    @container (max-width: 47px) {
+      .tile-head { min-height: 10px; }
+      .meta-phase { padding: 0 2px; font-size: 7px; line-height: calc(8 / 7); }
+      .meta-ct { font-size: 8px; line-height: 10px; }
+      .agg-indicator ha-icon { width: 10px; height: 10px; --mdc-icon-size: 10px; }
     }
 
     @container (max-width: 34px) {
       .meter {
         gap: 0;
       }
+
+      /* No room between the badges and the number; the label and the tooltip still have the name. */
+      .tile-head ~ .tile-main .meta-name { display: none; }
     }
 
     @media (prefers-reduced-motion: reduce) {

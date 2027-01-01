@@ -92,13 +92,11 @@ check('entity unit is displayed', cardRoot?.querySelector('[data-index="2"] .uni
 check('exact 4 A stays at level one', cardRoot?.querySelector('[data-index="11"]')?.getAttribute('data-meter-level') === '1');
 check('exact 8 A stays at level two', cardRoot?.querySelector('[data-index="12"]')?.getAttribute('data-meter-level') === '2');
 check('exact 12 A stays at level three', cardRoot?.querySelector('[data-index="13"]')?.getAttribute('data-meter-level') === '3');
-check('dense card size accounts for rows', card.getCardSize() === 7);
+check('dense card size accounts for rows', card.getCardSize() === 4);
 
 const singleColumnCard = document.createElement('current-monitor-card');
 singleColumnCard.setConfig({ columns: 1, tiles: tiles.slice(0, 2) });
-check('single-column card size accounts for its rows', singleColumnCard.getCardSize() === 4);
-singleColumnCard.setConfig({ columns: 1, tiles: tiles.slice(0, 2).map((tile) => ({ ...tile, note: 'Sockets' })) });
-check('card size accounts for notes', singleColumnCard.getCardSize() === 6);
+check('single-column card size accounts for square tiles', singleColumnCard.getCardSize() === 16);
 
 // The meter copies the owner's physical monitor. Its look and its levels are not part of a redesign.
 const plain = (text) => text.replace(/\/\*[^]*?\*\//g, '').replace(/\s+/g, ' ').trim();
@@ -118,14 +116,27 @@ const rules = (text, scope = '') => {
 const meterRules = (text) => rules(plain(text)).filter((rule) => /\.(meter|segment)(?![\w-])/.test(rule)).join('\n');
 const cardStyles = Card.elementStyles.map((style) => style.cssText || '').join('\n');
 check('the meter is drawn as on the physical monitor, with no other rule for it', meterRules(cardStyles) === meterRules(meterStyles));
-check('the meter keeps its dark lamps and its place at the edge of the tile',
+check('the meter keeps its dark lamps and its place in the middle of the left edge of a square tile',
   plain(cardStyles).includes('--cmc-inactive-segment: var(--disabled-text-color, var(--secondary-text-color));')
     && [
-      ['.tile-main {', 'margin-inline: calc(-1 * var(--tile-padding));'],
-      ['.tile-main {', 'position: relative;'],
+      ['.face {', 'aspect-ratio: 1;'],
+      ['.tile {', 'inset: 0;'],
       ['.tile {', 'container-type: inline-size;'],
-      ['.tile {', 'padding: var(--tile-padding) var(--tile-padding) 10px;'],
+      ['.tile {', 'var(--tile-padding)) var(--tile-padding) 0;'],
+      ['.tile-main {', 'position: absolute; inset: 0;'],
     ].every(([start, text]) => rules(plain(cardStyles)).some((rule) => rule.startsWith(start) && rule.includes(text))));
+// The owner wants square tiles with the number in the middle: no other rule may move, size or pad these boxes.
+const placement = /^(position|display|inset|top|right|bottom|left|width|height|(min|max)-(width|height)|aspect-ratio|box-sizing|margin|padding|border|grid|align|justify|place|flex|order|gap|column-gap|row-gap|transform|translate|scale|rotate|zoom|float|text-align|vertical-align|white-space|line-height|container)/;
+const placementRules = (text) => rules(plain(text))
+  .filter((rule) => /\.(face|tile|tile-main|tile-text|reading-anchor|reading|unit)(?![\w-])/.test(rule.slice(0, rule.lastIndexOf('{'))))
+  .map((rule) => {
+    const open = rule.lastIndexOf('{');
+    const kept = rule.slice(open + 1, -1).split(';').map((item) => item.trim()).filter((item) => placement.test(item));
+    return kept.length ? `${rule.slice(0, open)}{ ${kept.join('; ')}; }` : '';
+  })
+  .filter(Boolean).join('\n');
+check('every tile is a square with the number in its middle, and no other rule moves it',
+  placementRules(cardStyles) === placementRules(readFileSync(new URL('./centre.css', import.meta.url), 'utf8')));
 const meterCard = document.createElement('current-monitor-card');
 const meterLevels = [
   ['unavailable', 0], [-0.1, 0], [0, 1], [4, 1], [4.01, 2], [8, 2], [8.01, 3], [12, 3], [12.01, 4], [16, 4], [16.01, 4],
@@ -412,11 +423,11 @@ breakerCard.setConfig({ columns: 3, tiles: [
   { entity: 'sensor.first', unit: 'mA' },
 ] });
 await wait();
-check('the tiles of a row have the same lines, and a row without badges or names has none',
-  [...breakerRoot.querySelectorAll('.tiles:not(dialog *) .tile')].map((tile) => `${tile.querySelectorAll('.tile-head').length}${tile.querySelectorAll('.meta-name').length}`).join() === '11,11,11,00');
+check('a tile has only the lines that it needs, because its number stands in its middle anyway',
+  [...breakerRoot.querySelectorAll('.tiles:not(dialog *) .tile')].map((tile) => `${tile.querySelectorAll('.tile-head').length}${tile.querySelectorAll('.meta-name').length}`).join() === '10,01,00,00');
 check('a note keeps the punctuation of its own lines',
   words(breakerRoot.querySelector('.note-trigger')) === 'Hood, LED; Hob, Oven');
-check('a long reading makes room for its unit',
+check('a long reading gets its size from its own length and that of its unit',
   [...breakerRoot.querySelectorAll('.tiles:not(dialog *) .reading-anchor')].every((anchor) =>
     anchor.getAttribute('style') === `--length:${words(anchor.querySelector('.reading')).length};--unit-length:${words(anchor.querySelector('.unit')).length}`));
 breakerCard.remove();

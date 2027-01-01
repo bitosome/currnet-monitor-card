@@ -128,15 +128,11 @@ export class CurrentMonitorCard extends LitElement {
 
   public getCardSize(): number {
     if (!this._config) return 1;
-    const tiles = this._config.tiles.filter((tile) => tile.active !== false);
-    const columns = Math.min(this._config.columns, Math.max(1, tiles.length));
-    let height = 24 + (this._config.name.trim() ? 32 : 0);
-    for (let row = 0; row < Math.max(1, tiles.length); row += columns) {
-      // A row is as high as its highest tile, and a note adds its lines.
-      height += tiles.slice(row, row + columns).some((tile) => tile.note?.trim()) ? 136 : 92;
-    }
-    // Home Assistant counts in units of 50px.
-    return Math.max(1, Math.round(height / 50));
+    const activeCount = this._config.tiles.filter((tile) => tile.active !== false).length;
+    const renderedColumns = Math.min(this._config.columns, Math.max(1, activeCount));
+    const rows = Math.ceil(Math.max(1, activeCount) / renderedColumns);
+    const unitsPerGridRow = Math.max(1, Math.ceil(8 / renderedColumns));
+    return Math.max(1, rows * unitsPerGridRow + (this._config.name.trim() ? 1 : 0));
   }
 
   protected render(): TemplateResult {
@@ -164,7 +160,7 @@ export class CurrentMonitorCard extends LitElement {
                   role="list"
                   aria-label=${title || 'Current readings'}
                 >
-                  ${this._renderTiles(activeTiles, renderedColumns, config)}
+                  ${this._renderTiles(activeTiles, config)}
                 </div>
               `}
         </div>
@@ -173,27 +169,15 @@ export class CurrentMonitorCard extends LitElement {
     `;
   }
 
-  /**
-   * A row has one line for badges and one for names when any of its tiles needs it, to stay level.
-   * More than five columns can wrap on a phone, so there the whole grid counts as one row.
-   */
   private _renderTiles(
     tiles: Array<{ tile: CurrentMonitorTileConfig; index: number }>,
-    columns: number,
     config: NormalizedCurrentMonitorCardConfig,
     inModal = false,
   ) {
     return repeat(
       tiles,
       ({ tile, index }) => `${tile.entity || 'empty'}-${index}`,
-      ({ tile, index }, position) => {
-        const start = position - (position % columns);
-        const row = (columns > 5 ? tiles : tiles.slice(start, start + columns)).map((item) => item.tile);
-        return this._renderTile(tile, index, config, inModal, {
-          badges: row.some((item) => item.phase?.trim() || item.current_transformer?.trim()),
-          names: row.some((item) => item.name?.trim()),
-        });
-      },
+      ({ tile, index }) => this._renderTile(tile, index, config, inModal),
     );
   }
 
@@ -202,7 +186,6 @@ export class CurrentMonitorCard extends LitElement {
     index: number,
     config: NormalizedCurrentMonitorCardConfig,
     inModal: boolean,
-    row: { badges: boolean; names: boolean },
   ): TemplateResult {
     const entityId = tile.entity?.trim() || '';
     const entity = entityId ? this.hass?.states?.[entityId] : undefined;
@@ -256,7 +239,7 @@ export class CurrentMonitorCard extends LitElement {
             @pointerleave=${this._abortHold}
             @click=${(event: MouseEvent) => this._handleTileClick(entityId, tile, inModal, event.currentTarget as HTMLElement)}
           >
-            ${row.badges
+            ${phase || currentTransformer
               ? html`<span class="tile-head" aria-hidden="true">
                   ${phase ? html`<span class="meta-phase ${phaseClass}">${phase}</span>` : nothing}
                   ${currentTransformer ? html`<span class="meta-ct">${transformerLabel(currentTransformer)}</span>` : nothing}
@@ -273,7 +256,7 @@ export class CurrentMonitorCard extends LitElement {
                 `)}
               </span>
               <span class="tile-text">
-                ${row.names ? html`<span class="meta-name">${displayName || '\u00a0'}</span>` : nothing}
+                ${displayName ? html`<span class="meta-name">${displayName}</span>` : nothing}
                 <span class="reading-anchor" style=${`--length:${display.length};--unit-length:${unit.length}`}>
                   <span class="reading ${available ? '' : 'family-unavailable'}">${display}</span>
                   ${available ? html`<span class="unit">${unit}</span>` : nothing}
@@ -324,7 +307,7 @@ export class CurrentMonitorCard extends LitElement {
     return renderFamilyDialog(this._flow, {
       title: `Phase ${phase} · ${phaseTiles.length} ${phaseTiles.length === 1 ? 'circuit' : 'circuits'}`,
       className: 'agg-panel', wide: true,
-      content: html`<div class="tiles" style=${`--cmc-columns:${columns}`} role="list">${this._renderTiles(phaseTiles, columns, config, true)}</div>`,
+      content: html`<div class="tiles" style=${`--cmc-columns:${columns}`} role="list">${this._renderTiles(phaseTiles, config, true)}</div>`,
     });
   }
 

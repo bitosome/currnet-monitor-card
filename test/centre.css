@@ -1,0 +1,78 @@
+/* The rules that make every tile a perfect square with the number in its exact middle, without counting the
+ * unit (owner, 2027-01-01). Only what sets a place or a size is compared; the smoke test fails when a rule
+ * moves, pads or resizes one of these boxes. */
+
+.face {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  aspect-ratio: 1;
+  border-radius: var(--tile-border-radius);
+  container-type: inline-size;
+}
+
+.tile, .note-trigger {
+  position: absolute;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  border-radius: inherit;
+}
+
+.tile {
+  inset: 0;
+  display: grid;
+  align-content: start;
+  height: 100%;
+  padding: clamp(3px, calc(10cqw - 3px), var(--tile-padding)) var(--tile-padding) 0;
+  container-type: inline-size;
+}
+
+.tile-main {
+  position: absolute;
+  inset: 0;
+}
+
+.tile-text {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto minmax(0, 1fr) / minmax(0, 1fr);
+  height: 100%;
+  text-align: center;
+}
+
+.reading-anchor {
+  grid-row: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: baseline;
+  line-height: 1.15;
+}
+
+.reading {
+  grid-column: 2;
+  line-height: calc(1.15 * var(--reading-size));
+  white-space: nowrap;
+}
+
+.unit {
+  grid-column: 3;
+  justify-self: start;
+  max-width: 5ch;
+  margin-inline-start: 3px;
+  line-height: inherit;
+  white-space: nowrap;
+}
+
+@container (max-width: 64px) {
+  .unit {
+    margin-inline-start: 1px;
+  }
+}
+
+@container (max-width: 34px) {
+  .tile-head ~ .tile-main .meta-name {
+    display: none;
+  }
+}

@@ -2,14 +2,15 @@
 
 ## 0.12.0 — 2027-01-01
 
-The four level lamps are unchanged: their colours, light, size, place at the edge of the tile and limits copy the physical monitor. Only what stands around them is new.
+The four level lamps are unchanged: their colours, light, size, limits and place in the middle of the left edge copy the physical monitor. Only what stands around them is new.
 
-- The reading is in the text colour, as on the monitor's own display; the lamps carry the level. It turns red only above the alert limit. A long number gets smaller instead of running over the lamps, and keeps its unit.
-- The reading and its note share one tile. A tile is as high as its contents instead of square: a phone card with three columns is about a fifth lower. With six or more columns on a phone it can be a little higher, because its small texts are larger.
+- Every tile is a square, also one with a note: the note stands inside it, under the reading, instead of in a strip of its own. A phone card with three columns and a row of notes is about a sixth lower.
+- The number stands exactly in the middle of its tile. Its unit follows it and does not move it. A long number gets smaller instead of running over the lamps.
+- The reading is in the text colour, as on the monitor's own display; the lamps carry the level. It turns red only above the alert limit.
 - The phase badge is larger and stands above the lamps. The transformer is quiet text (`CT 10`) in the other corner instead of a badge in the colour of the level, and a phase tile has its info icon there.
-- The name is a small label above its value, and name, value and note are centred on the tile. With three columns on a phone these texts are 12px and the badge 11px; they were 8 to 11px.
+- The name is a small label right above the number. With three columns on a phone name, transformer, unit and note are 12px and the phase badge 11px; they were 8 to 11px. Tiles under about 100px have slightly smaller ones, and tiles under 50px with a badge leave out the name.
 - The lines of a note are a list with commas on the tile. The page of a note stands in a group, and a circuit that only has a number is titled `Circuit 25`.
-- The card reports its new height to Home Assistant. The classes `level-…` of a tile are gone; its level is in `data-meter-level`.
+- The classes `level-…` of a tile are gone; its level is in `data-meter-level`.
 
 ## 0.11.0 — 2026-12-31
 
